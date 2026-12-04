@@ -3,6 +3,9 @@
 #include "UndertowCharacter.h"
 #include "UndertowAudioDirector.h"
 #include "UndertowTenant.h"
+#include "Camera/CameraActor.h"
+#include "Camera/PlayerCameraManager.h"
+#include "TimerManager.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -152,7 +155,7 @@ void AUndertowNightDirector::HandleInteract(FName Key, AUndertowCharacter* Playe
 		{
 			bEnded = true;
 			UE_LOG(LogTemp, Log, TEXT("Night: ENDING LeaveInVan"));
-			OnEnding.Broadcast(EUndertowEnding::LeaveInVan);
+			PlayEnding(EUndertowEnding::LeaveInVan);
 			return;
 		}
 		if (Step < 2)
@@ -173,7 +176,7 @@ void AUndertowNightDirector::HandleInteract(FName Key, AUndertowCharacter* Playe
 	{
 		bEnded = true;
 		UE_LOG(LogTemp, Log, TEXT("Night: ENDING Open4B"));
-		OnEnding.Broadcast(EUndertowEnding::Open4B);
+		PlayEnding(EUndertowEnding::Open4B);
 	}
 }
 
@@ -253,6 +256,41 @@ void AUndertowNightDirector::OnTenantPassed()
 {
 	bHuntDone = true;
 	SetObjective(LOCTEXT("RadioVan2", "Bring the radio to the van."));
+}
+
+
+void AUndertowNightDirector::PlayEnding(EUndertowEnding Ending)
+{
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC) { OnEnding.Broadcast(Ending); return; }
+	PC->SetIgnoreMoveInput(true);
+	PC->SetIgnoreLookInput(true);
+	FTransform Cam;
+	if (Ending == EUndertowEnding::Open4B)
+	{
+		if (!MarkerTransform(TEXT("UT_End_4B_Camera"), Cam)) Cam = PC->GetPawn()->GetActorTransform();
+		if (Tenant) Tenant->SetState(ETenantState::Dormant);
+		if (AUndertowAudioDirector* A = AUndertowAudioDirector::Get(this)) A->SetThreat(0.f);
+	}
+	else
+	{
+		FTransform Van;
+		MarkerTransform(TEXT("UT_Van_Interact"), Van);
+		// Driver-side view toward the passenger seat; Tenant sits in the edge of frame.
+		const FVector Seat(-640.f, 205.f, 40.f);
+		Cam = FTransform(FRotator(-4.f, 75.f, 0.f), FVector(-650.f, 110.f, 150.f));
+		if (Tenant) { Tenant->PlaceAt(Seat, 180.f); Tenant->SetState(ETenantState::Glimpse); }
+		if (AUndertowAudioDirector* A = AUndertowAudioDirector::Get(this)) A->SetThreat(0.35f);
+	}
+	FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (ACameraActor* CamActor = GetWorld()->SpawnActor<ACameraActor>(Cam.GetLocation(), Cam.Rotator(), P))
+	{
+		PC->SetViewTargetWithBlend(CamActor, 1.5f);
+	}
+	UE_LOG(LogTemp, Log, TEXT("Night: ending camera %s at %s"), *UEnum::GetValueAsString(Ending), *Cam.GetLocation().ToString());
+	FTimerHandle H1, H2;
+	GetWorldTimerManager().SetTimer(H1, [PC]() { if (PC && PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(0.f, 1.f, 3.f, FLinearColor::Black, false, true); }, 6.f, false);
+	GetWorldTimerManager().SetTimer(H2, [this, Ending]() { UE_LOG(LogTemp, Log, TEXT("Night: ending complete")); OnEnding.Broadcast(Ending); }, 9.5f, false);
 }
 
 #undef LOCTEXT_NAMESPACE

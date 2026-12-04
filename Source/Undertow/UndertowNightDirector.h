@@ -65,6 +65,7 @@ public:
 	// ---- Tenant hooks ----
 	void OnPlayerCaught();   // fade line + restart night
 	void OnTenantPassed();   // hunt survived, route opens again
+	void PlayEnding(EUndertowEnding Ending);
 
 protected:
 	virtual void BeginPlay() override;
