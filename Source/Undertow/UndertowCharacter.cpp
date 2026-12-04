@@ -6,6 +6,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "UndertowInteractable.h"
 #include "UndertowAudioDirector.h"
+#include "UndertowHUD.h"
 #include "Engine/World.h"
 #include "CollisionQueryParams.h"
 #include "Misc/CommandLine.h"
@@ -74,6 +75,7 @@ void AUndertowCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	PlayerInputComponent->BindAxis("LookUp", this, &AUndertowCharacter::LookUp);
 	PlayerInputComponent->BindAction("Flashlight", IE_Pressed, this, &AUndertowCharacter::ToggleFlashlight);
 	PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &AUndertowCharacter::OnInteractPressed);
+	PlayerInputComponent->BindAction("Pause", IE_Pressed, this, &AUndertowCharacter::OnPausePressed).bExecuteWhenPaused = true;
 	PlayerInputComponent->BindAction("HoldBreath", IE_Pressed, this, &AUndertowCharacter::BreathPressed);
 	PlayerInputComponent->BindAction("HoldBreath", IE_Released, this, &AUndertowCharacter::BreathReleased);
 }
@@ -115,7 +117,7 @@ void AUndertowCharacter::Tick(float DeltaSeconds)
 	UpdateFocus(); // clears focus on look-away, range, blockers or destroyed targets
 
 	// Breath meter: drains 1/6 s while held in hiding, refills in ~4 s otherwise.
-	Breath = IsHoldingBreath() ? FMath::Max(0.f, Breath - DeltaSeconds / 6.f) : FMath::Min(1.f, Breath + DeltaSeconds / 4.f);
+	Breath = IsHoldingBreath() ? FMath::Max(0.f, Breath - DeltaSeconds / 10.f) : FMath::Min(1.f, Breath + DeltaSeconds / 4.f);
 	if (bBreathKey && bHiding && Breath <= 0.f) { bBreathKey = false; UE_LOG(LogTemp, Log, TEXT("Hide: out of breath")); } // gasp: must press Q again
 
 	// Footsteps: one step per ~140 cm walked on the ground.
@@ -581,4 +583,10 @@ void AUndertowCharacter::SetHiding(bool bInHiding, const FTransform& Where)
 		SetFlashlightState(EFlashlightState::Off); // a lit wardrobe gives you away
 	}
 	UE_LOG(LogTemp, Log, TEXT("Hide: %s at %s"), bInHiding ? TEXT("enter") : TEXT("exit"), *Where.GetLocation().ToString());
+}
+
+void AUndertowCharacter::OnPausePressed()
+{
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+		if (AUndertowHUD* H = Cast<AUndertowHUD>(PC->GetHUD())) H->TogglePause();
 }

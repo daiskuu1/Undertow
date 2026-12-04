@@ -29,6 +29,9 @@ public:
 
 	void SetState(ETenantState NewState);
 	ETenantState GetState() const { return State; }
+	// True during the fixed listening pause at the hiding spot.
+	bool IsListening() const { return State == ETenantState::Search && AtSpotTime > 0.f; }
+	static bool AnyListening(const UObject* Ctx);
 
 	// Place on a floor point facing the given yaw.
 	void PlaceAt(const FVector& FloorLocation, float Yaw);
@@ -49,6 +52,7 @@ private:
 	float WatchedTime = 0.f;
 	FVector LastSeenPlayer = FVector::ZeroVector;
 	int32 SearchWaypoint = 0;
+	float AtSpotTime = 0.f;
 
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> PressureLights;
 	TArray<float> BaseIntensity;

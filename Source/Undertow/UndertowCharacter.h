@@ -118,6 +118,7 @@ private:
 
 	// Interaction
 	void OnInteractPressed();
+	void OnPausePressed();
 	AActor* TraceForInteractable() const;
 	void UpdateFocus();
 	void SetFocus(AActor* NewFocus);

@@ -70,6 +70,8 @@ public:
 private:
 	bool bQAStory = false; int32 QAStep = 0; float QATime = 0.f;
 	void QAUse(FName Key);
+	void QAExpect(bool bOk, const TCHAR* What);
+	FString QABranch;
 	void QATeleport(FName Tag, const FVector& Offset);
 public:
 

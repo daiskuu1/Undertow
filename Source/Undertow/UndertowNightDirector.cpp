@@ -7,6 +7,8 @@
 #include "Camera/PlayerCameraManager.h"
 #include "TimerManager.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "UnrealClient.h"
+#include "Misc/Paths.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -38,7 +40,7 @@ void AUndertowNightDirector::BeginPlay()
 	Super::BeginPlay();
 	SpawnTargets();
 #if !UE_BUILD_SHIPPING
-	bQAStory = FParse::Param(FCommandLine::Get(), TEXT("UndertowQAStory"));
+	bQAStory = FParse::Value(FCommandLine::Get(), TEXT("UndertowQAStory="), QABranch);
 #endif
 	StartNight(bQAStory ? 1 : LoadNight());
 }
@@ -313,32 +315,50 @@ void AUndertowNightDirector::QAUse(FName Key)
 	UE_LOG(LogTemp, Log, TEXT("QAS: -> night %d step %d objective \"%s\""), Night, Step, *Objective.ToString());
 }
 
+void AUndertowNightDirector::QAExpect(bool bOk, const TCHAR* What)
+{
+	if (bOk) { UE_LOG(LogTemp, Log, TEXT("QAS: PASS %s"), What); return; }
+	UE_LOG(LogTemp, Error, TEXT("QAS: FAIL %s (night %d step %d tenant %s)"), What, Night, Step, Tenant ? *UEnum::GetValueAsString(Tenant->GetState()) : TEXT("none"));
+	bQAStory = false;
+	FPlatformMisc::RequestExitWithStatus(false, 3);
+}
+
 void AUndertowNightDirector::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	if (!bQAStory) return;
+	AUndertowCharacter* P = Cast<AUndertowCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	const bool bCatch = QABranch == TEXT("catch");
 	QATime += DeltaSeconds;
+	// Hiding phase is driven continuously (react to the listening cue like a player).
+	if (QAStep == 100)
+	{
+		const bool bListen = Tenant && Tenant->IsListening();
+		if (bListen && !bCatch && P && !P->IsHoldingBreath()) { UE_LOG(LogTemp, Log, TEXT("QAS: cue seen, holding breath (breath=%.2f)"), P->GetBreathPercent()); P->BreathPressed(); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/UI/HUD_Hiding_Cue.png"), true, false); }
+		if (Night != 2 || (Tenant && Tenant->GetState() == ETenantState::Dormant) || QATime > 60.f) { QAStep = 101; QATime = 0.f; }
+		return;
+	}
 	if (QATime < 1.5f) return;
 	QATime = 0.f;
-	AUndertowCharacter* P = Cast<AUndertowCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 	switch (QAStep++)
 	{
-	case 0: QAUse("van"); break;                  // night 1, nothing to load yet
-	case 1: QAUse("memory"); break;               // card
-	case 2: QAUse("pack"); break;                 // box -> glimpse
-	case 3: UE_LOG(LogTemp, Log, TEXT("QAS: tenant state %s"), Tenant ? *UEnum::GetValueAsString(Tenant->GetState()) : TEXT("none")); QAUse("van"); break; // -> night 2
-	case 4: QAUse("memory"); break;               // voicemail
-	case 5: QATeleport("UT_Hide_3B_Exit", FVector(0,0,0)); QAUse("pack"); break; // radio -> stalk
-	case 6: UE_LOG(LogTemp, Log, TEXT("QAS: tenant state %s"), Tenant ? *UEnum::GetValueAsString(Tenant->GetState()) : TEXT("none")); QAUse("wardrobe"); if (P) P->BreathPressed(); break; // hide + hold breath
-	case 7: case 8: case 9: case 10: case 11: case 12: case 13: case 14:
-		UE_LOG(LogTemp, Log, TEXT("QAS: hiding=%d holding=%d breath=%.2f tenant=%s threat=%.2f"), P && P->IsHiding(), P && P->IsHoldingBreath(), P ? P->GetBreathPercent() : 0.f,
-			Tenant ? *UEnum::GetValueAsString(Tenant->GetState()) : TEXT("none"), AUndertowAudioDirector::Get(this) ? AUndertowAudioDirector::Get(this)->GetThreat() : 0.f);
-		if (QAStep == 9 && Tenant && Tenant->GetState() == ETenantState::Stalk) Tenant->SetState(ETenantState::Hunt); // force the hunt to reach the wardrobe
-		break;
-	case 15: if (P) P->BreathReleased(); if (P && P->IsHiding()) QAUse("wardrobe"); UE_LOG(LogTemp, Log, TEXT("QAS: huntDone=%d objective \"%s\""), bHuntDone, *Objective.ToString()); break;
-	case 16: QAUse("van"); break;                 // -> night 3
-	case 17: UE_LOG(LogTemp, Log, TEXT("QAS: night3 van=%d door4b=%d"), IsAvailable("van"), IsAvailable("door4b")); QAUse("door4b"); break;
-	case 25: UE_LOG(LogTemp, Log, TEXT("QAS: story complete")); bQAStory = false; UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false); break;
+	case 0: QAExpect(Night == 1, TEXT("start on night 1")); QAUse("memory"); break;
+	case 1: FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/UI/HUD_Card.png"), true, false); QAUse("pack"); break;
+	case 2: QAUse("van"); QAExpect(Night == 2, TEXT("van advanced to night 2")); break;
+	case 3: QAUse("memory"); QATeleport("UT_Hide_3B_Exit", FVector::ZeroVector); QAUse("pack"); QAExpect(Tenant && Tenant->GetState() == ETenantState::Stalk, TEXT("tenant stalking after radio")); break;
+	case 4: QAUse("wardrobe"); QAExpect(P && P->IsHiding(), TEXT("player hidden")); if (Tenant) Tenant->SetState(ETenantState::Hunt); QAStep = 100; QATime = 0.f; break;
+	case 102:
+		if (bCatch)
+		{
+			QAExpect(Night == 2 && Step == 0 && P && !P->IsHiding(), TEXT("CATCH branch: breathing was heard, night 2 reset"));
+			UE_LOG(LogTemp, Log, TEXT("QAS: branch catch complete")); bQAStory = false; UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false); break;
+		}
+		QAExpect(Night == 2 && bHuntDone && P && P->IsHiding(), TEXT("SUCCESS branch: tenant retreated, player still hidden"));
+		if (P) P->BreathReleased();
+		QAUse("wardrobe"); break;
+	case 103: QAUse("van"); QAExpect(Night == 3, TEXT("van advanced to night 3")); break;
+	case 104: FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/UI/HUD_Night3.png"), true, false); QAExpect(IsAvailable("door4b") && IsAvailable("van"), TEXT("night 3 offers both endings")); break;
+	case 105: UE_LOG(LogTemp, Log, TEXT("QAS: branch success complete")); bQAStory = false; UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false); break;
 	default: break;
 	}
 }

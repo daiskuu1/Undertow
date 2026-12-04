@@ -9,6 +9,7 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Sound/SoundBase.h"
 
 AUndertowTenant::AUndertowTenant()
 {
@@ -51,6 +52,7 @@ void AUndertowTenant::SetState(ETenantState NewState)
 	State = NewState;
 	StateTime = 0.f;
 	SearchWaypoint = 0;
+	AtSpotTime = 0.f;
 	WatchedTime = 0.f;
 	SetActorHiddenInGame(State == ETenantState::Dormant);
 	UE_LOG(LogTemp, Log, TEXT("Tenant: state %s at %s"), *UEnum::GetValueAsString(State), *GetActorLocation().ToString());
@@ -185,16 +187,32 @@ void AUndertowTenant::Tick(float DeltaSeconds)
 			}
 			else if (StateTime <= 2.f) MoveToward(LastSeenPlayer, 90.f, DeltaSeconds);
 		}
-		// Passing the wardrobe: breathing gives the player away.
-		if (const AUndertowCharacter* HP = Cast<AUndertowCharacter>(Player)) if (HP->IsHiding() && !HP->IsHoldingBreath() && Dist < 160.f && StateTime > 2.f)
+		if (!PlayerIsHidden() && Dist < 300.f && StateTime > 1.f) { SetState(ETenantState::Hunt); break; }
+		if (SearchWaypoint >= 4)
 		{
-			UE_LOG(LogTemp, Log, TEXT("Tenant: heard breathing"));
-			SetState(ETenantState::Dormant);
-			if (AUndertowNightDirector* N = AUndertowNightDirector::Get(this)) N->OnPlayerCaught();
-			break;
+			if (AtSpotTime == 0.f)
+			{
+				UE_LOG(LogTemp, Log, TEXT("Tenant: listening at hiding spot"));
+				if (USoundBase* Creak = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/Ambience/S_Wardrobe_Creak.S_Wardrobe_Creak")))
+					UGameplayStatics::PlaySoundAtLocation(this, Creak, GetActorLocation(), 0.9f);
+			}
+			AtSpotTime += DeltaSeconds;
+			// Only breathing during the listening window gives the player away (frame-rate independent: timer based).
+			if (const AUndertowCharacter* HP = Cast<AUndertowCharacter>(Player)) if (HP->IsHiding() && !HP->IsHoldingBreath() && AtSpotTime > 0.75f)
+			{
+				UE_LOG(LogTemp, Log, TEXT("Tenant: heard breathing"));
+				SetState(ETenantState::Dormant);
+				if (AUndertowNightDirector* N = AUndertowNightDirector::Get(this)) N->OnPlayerCaught();
+				break;
+			}
+			if (AtSpotTime > 4.75f)
+			{
+				UE_LOG(LogTemp, Log, TEXT("Tenant: retreats, hold succeeded"));
+				SetState(ETenantState::Dormant);
+				if (AUndertowNightDirector* N = AUndertowNightDirector::Get(this)) N->OnTenantPassed();
+			}
 		}
-		if (!PlayerIsHidden() && Dist < 300.f && StateTime > 1.f) SetState(ETenantState::Hunt);
-		else if (StateTime > 14.f)
+		else if (StateTime > 25.f)
 		{
 			UE_LOG(LogTemp, Log, TEXT("Tenant: gave up search"));
 			SetState(ETenantState::Dormant);
@@ -205,4 +223,10 @@ void AUndertowTenant::Tick(float DeltaSeconds)
 	default:
 		break;
 	}
+}
+
+bool AUndertowTenant::AnyListening(const UObject* Ctx)
+{
+	for (TActorIterator<AUndertowTenant> It(Ctx->GetWorld()); It; ++It) if (It->IsListening()) return true;
+	return false;
 }
