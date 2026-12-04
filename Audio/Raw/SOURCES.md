@@ -14,6 +14,7 @@ The recordings use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 | S_Breath | [Breathing, Unstoppable0](https://freesound.org/people/Unstoppable0/sounds/361869/). Trimmed at the edges for fades and proximity playback. |
 | S_Radio_Static | [Cassette Tape Hiss, Robo9418](https://freesound.org/people/Robo9418/sounds/871027/). Four-second extract for tuning and the voicemail machine. |
 | S_Radio_Melody | Original UNDERTOW melody and synthesizer voicing. Uses the tape hiss credited above as a low-level texture. |
+| S_Grandmother_Voicemail, S_Grandmother_TooLate | Original UNDERTOW lines synthesized locally with the [Piper Cori High model](https://huggingface.co/rhasspy/piper-voices/blob/b15880f5cbc33fcfc97938b1f72411dc770e5bc4/en/en_GB/cori/high/MODEL_CARD), trained by Bryce Beattie on public-domain LibriVox recordings. The game ships processed WAVs. The voicemail uses the tape hiss credited above. |
 
 The preparation script uses each sound's public high-quality player preview as input. Keep the existing WAV masters if a source page changes. The script caches source previews under the project's ignored `Saved` directory. The supplied masters can be imported directly without downloading anything again.
 

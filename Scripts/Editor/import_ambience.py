@@ -20,6 +20,8 @@ SOUNDS = (
     "S_Breath",
     "S_Radio_Static",
     "S_Radio_Melody",
+    "S_Grandmother_Voicemail",
+    "S_Grandmother_TooLate",
 )
 
 
