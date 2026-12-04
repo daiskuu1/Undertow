@@ -1,0 +1,13 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "",
+	"Description": "UNDERTOW - psychological horror",
+	"Modules": [
+		{
+			"Name": "Undertow",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}

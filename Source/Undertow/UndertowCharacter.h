@@ -1,0 +1,90 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "UndertowCharacter.generated.h"
+
+class UCameraComponent;
+class USpotLightComponent;
+
+UENUM(BlueprintType)
+enum class EFlashlightState : uint8
+{
+	Off,
+	On,
+	Dim,   // lit, battery below the low threshold
+	Dead   // battery empty; toggle is rejected
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnFlashlightStateChanged, EFlashlightState, NewState);
+
+UCLASS()
+class UNDERTOW_API AUndertowCharacter : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	AUndertowCharacter();
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+
+	// ---- Read-only state for the HUD ----
+	UFUNCTION(BlueprintPure, Category = "Flashlight")
+	float GetBatteryPercent() const { return BatteryCapacitySeconds > 0.f ? BatteryRemainingSeconds / BatteryCapacitySeconds : 0.f; }
+
+	UFUNCTION(BlueprintPure, Category = "Flashlight")
+	float GetBatteryRemainingSeconds() const { return BatteryRemainingSeconds; }
+
+	UFUNCTION(BlueprintPure, Category = "Flashlight")
+	EFlashlightState GetFlashlightState() const { return FlashlightState; }
+
+	UFUNCTION(BlueprintPure, Category = "Flashlight")
+	bool IsFlashlightLit() const { return FlashlightState == EFlashlightState::On || FlashlightState == EFlashlightState::Dim; }
+
+	UPROPERTY(BlueprintAssignable, Category = "Flashlight")
+	FOnFlashlightStateChanged OnFlashlightStateChanged;
+
+	// PIE console (~): "UndertowBattery 10" sets a 10 s test battery (refilled).
+	// "UndertowBattery 0" restores the production default.
+	UFUNCTION(Exec)
+	void UndertowBattery(float CapacitySeconds);
+
+protected:
+	virtual void BeginPlay() override;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UCameraComponent> Camera;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<USpotLightComponent> Flashlight;
+
+	// Seconds of lit time on a full battery (production default).
+	UPROPERTY(EditAnywhere, Category = "Flashlight", meta = (ClampMin = "1"))
+	float BatteryCapacitySeconds = 90.f;
+
+	// Below this charge fraction the light dims.
+	UPROPERTY(EditAnywhere, Category = "Flashlight", meta = (ClampMin = "0", ClampMax = "1"))
+	float LowBatteryFraction = 0.25f;
+
+	UPROPERTY(EditAnywhere, Category = "Flashlight")
+	float FullIntensity = 5000.f;
+
+	UPROPERTY(EditAnywhere, Category = "Flashlight", meta = (ClampMin = "0", ClampMax = "1"))
+	float DimIntensityScale = 0.3f;
+
+	UPROPERTY(EditAnywhere, Category = "Input")
+	float LookSensitivity = 1.f;
+
+private:
+	void MoveForward(float Value);
+	void MoveRight(float Value);
+	void Turn(float Value);
+	void LookUp(float Value);
+	void ToggleFlashlight();
+	void SetFlashlightState(EFlashlightState NewState);
+
+	float DefaultCapacitySeconds = 90.f;
+	float BatteryRemainingSeconds = 90.f;
+	EFlashlightState FlashlightState = EFlashlightState::Off;
+};
