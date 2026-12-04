@@ -1,24 +1,21 @@
-# UNDERTOW - Story
+# Historia
 
-You spend three rainy nights clearing out your late grandmother's flat in a nearly empty coastal apartment building. You promised to visit her before she died and never did.
+Wracasz do bloku, w którym mieszkała babcia. Miało wystarczyć, że wpadniesz przed deszczem. Teraz masz klucz do 3B i trzy noce na zabranie jej rzeczy.
 
-## The Tenant
-- Tall, thin figure in a wet coat. Seen only in pieces: a silhouette at a hallway's end, a hand on a banister, breathing behind a door.
-- Grows bolder each time the player finds a guilt memory (unanswered voicemail, unopened birthday card).
-- Can kill the player: fade out, her voice says "you came too late", reload at checkpoint.
-- Never confirmed real: reflections don't match, notes rewrite themselves.
+## Noc 1
 
-## Constant pressure
-- Heartbeat and breathing get louder when it is near, even unseen.
-- Footsteps copy the player's and stop when the player stops.
-- Lights fail as it approaches. Flashlight with a weak battery.
-- Hiding (wardrobe, under bed, behind door) plus hold breath.
-- Few real encounters per night; dread fills the rest.
+W skrzynce pocztowej ktoś zostawił kopertę. W 3B na stole czeka kartka urodzinowa. Po wyniesieniu pierwszego pudła zauważasz, że babcia dopisała coś na jego dnie. Zeszyt dozorcy w 2A potwierdza, że w dniu awarii pomp gdzieś zniknął dyżurny. Babcia zostawiła dozorcy klucz do lasu.
 
-## Sound
-Rain, foghorns, knocking pipes, a lift moving on its own, a radio playing her favourite song, whispers from behind.
+## Noc 2
 
-## Ending (night 3)
-The 4B light is on.
-- Open the door: her flat as it was the day she died. The Tenant is gone.
-- Run to the van: escape, but The Tenant sits in the passenger seat in the mirror.
+Za zamkniętą bramą jest stara leśniczówka. Jej rejestr odpraw zaprowadzi cię do pompowni. Zamknij dopływ i otwórz obejście. W papierach z biura znajdziesz godzinę awarii, 23.17, i ślad podrobionego podpisu. W 3B kaseta leży za drewnianą ścianką. Na pierwszej stronie babcia opowiada o herbacie. Na drugiej zostało nagranie z awarii.
+
+Po zabraniu radia coś idzie za tobą. W szafie trzeba poczekać na właściwy moment i wstrzymać oddech. Jeśli postać cię usłyszy, wracasz do momentu po zabraniu raportu, przed szukaniem kasety.
+
+## Noc 3
+
+Na falochronie stoi zamknięta stacja nasłuchu. Klucz jest w metalowej skrzynce przy balustradzie. Tam uda się odtworzyć drugą stronę taśmy i odczytać nazwiska.
+
+Możesz zanieść raport pod 4B. W środku czekają dwie filiżanki. Nazajutrz na klatce ktoś wywiesza listę nazwisk. Jeśli odjedziesz z taśmą, w lusterku widać część mokrego płaszcza. Za lasem taśma dobiega końca, a głos dalej słychać.
+
+Bilet przy windzie, zabawka w leśniczówce i kawałek szkła na falochronie zdradzają drobiazgi z życia w bloku. Możesz przejść historię bez zbierania ich.

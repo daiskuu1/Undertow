@@ -12,7 +12,7 @@ LEVELS = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 MATERIAL_EDIT = unreal.MaterialEditingLibrary
 MESHES = {
     name: unreal.load_asset(f"/Engine/BasicShapes/{name}.{name}")
-    for name in ("Cube", "Cylinder")
+    for name in ("Cube", "Cylinder", "Sphere")
 }
 
 
@@ -329,4 +329,5 @@ def main():
 
 
 P = {}
-main()
+if __name__ == "__main__":
+    main()

@@ -5,6 +5,8 @@
 #include "UndertowNightDirector.h"
 #include "UndertowHUD.generated.h"
 
+class UFont;
+
 // In-game HUD: objective, prompt, battery, breath, story panel, night card,
 // ending/credits screen and pause menu.
 UCLASS()
@@ -19,6 +21,7 @@ public:
 	virtual void NotifyHitBoxEndCursorOver(FName BoxName) override { if (Hover == BoxName) Hover = NAME_None; }
 
 	void TogglePause();
+	void ReadObjective();
 
 protected:
 	virtual void BeginPlay() override;
@@ -32,6 +35,9 @@ private:
 	void TryBind();
 	void Button(FName Id, const FString& Label, float X, float Y, float W, float H, float S);
 	void SetMenuInput(bool bMenu);
+
+	UPROPERTY() TObjectPtr<UFont> TextFont;
+	UPROPERTY() TObjectPtr<UFont> NoteFont;
 
 	FText Objective;
 	FText Story;

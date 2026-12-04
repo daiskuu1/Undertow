@@ -19,18 +19,18 @@ SURFACES = (
 )
 
 
-def load_texture(surface, channel):
+def load_texture(surface, channel, source_dir, texture_dir):
     name = f"T_{surface}_{channel}"
-    package = f"{TEXTURES}/{name}"
+    package = f"{texture_dir}/{name}"
     if not unreal.EditorAssetLibrary.does_asset_exist(package):
-        source = SOURCE / (name + (".png" if channel == "N" else ".jpg"))
+        source = source_dir / (name + (".png" if channel == "N" else ".jpg"))
         if not source.is_file():
             raise FileNotFoundError(source)
         task = unreal.AssetImportTask()
         task.set_editor_property("filename", str(source))
         task.set_editor_property("automated", True)
         task.set_editor_property("save", True)
-        task.set_editor_property("destination_path", TEXTURES)
+        task.set_editor_property("destination_path", texture_dir)
         unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
     texture = unreal.load_asset(package)
     if not isinstance(texture, unreal.Texture2D):
@@ -77,16 +77,17 @@ def align(mat, texture, normal, size, y):
     return function_node
 
 
-def build_surface(surface, material_name, scale, tint, roughness_scale):
-    mat = unreal.load_asset(f"{MATERIALS}/M_{material_name}")
+def build_surface(surface, material_name, scale, tint, roughness_scale, *,
+                  source_dir=SOURCE, material_dir=MATERIALS, texture_dir=TEXTURES):
+    mat = unreal.load_asset(f"{material_dir}/M_{material_name}")
     if not isinstance(mat, unreal.Material):
         raise RuntimeError(f"Create the staging map first to obtain M_{material_name}")
     EDIT.delete_all_material_expressions(mat)
     size = expression(mat, unreal.MaterialExpressionConstant3Vector, -980, -200)
     size.set_editor_property("constant", unreal.LinearColor(scale, scale, scale, 1))
-    albedo = align(mat, load_texture(surface, "D"), False, size, 0)
-    normal = align(mat, load_texture(surface, "N"), True, size, 400)
-    rough = align(mat, load_texture(surface, "R"), False, size, 800)
+    albedo = align(mat, load_texture(surface, "D", source_dir, texture_dir), False, size, 0)
+    normal = align(mat, load_texture(surface, "N", source_dir, texture_dir), True, size, 400)
+    rough = align(mat, load_texture(surface, "R", source_dir, texture_dir), False, size, 800)
     color = expression(mat, unreal.MaterialExpressionConstant3Vector, -600, -200)
     color.set_editor_property("constant", unreal.LinearColor(*tint, 1))
     tinted = expression(mat, unreal.MaterialExpressionMultiply, -280, 0)
@@ -108,7 +109,9 @@ def build_surface(surface, material_name, scale, tint, roughness_scale):
     EDIT.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
     unreal.log(f"UNDERTOW_SURFACE_READY {mat.get_path_name()}")
+    return mat
 
 
-for surface in SURFACES:
-    build_surface(*surface)
+if __name__ == "__main__":
+    for surface in SURFACES:
+        build_surface(*surface)

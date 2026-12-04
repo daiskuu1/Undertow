@@ -54,6 +54,7 @@ public:
 	// ---- Called by story interactables ----
 	FText GetPromptFor(FName Key) const;
 	bool IsAvailable(FName Key) const;
+	bool IsEndingSequence() const { return bEnded; }
 	void HandleInteract(FName Key, AUndertowCharacter* Player);
 
 	// Restart the current night from the lobby (used by death).
@@ -68,12 +69,14 @@ public:
 	void PlayEnding(EUndertowEnding Ending);
 	virtual void Tick(float DeltaSeconds) override;
 private:
-	bool bQAStory = false; int32 QAStep = 0; float QATime = 0.f;
+	bool bQAStory = false;
+	bool bIgnoreCheckpointWrite = false;
+	int32 QAStep = 0;
+	float QATime = 0.f;
 	void QAUse(FName Key);
 	void QAExpect(bool bOk, const TCHAR* What);
 	FString QABranch;
 	void QATeleport(FName Tag, const FVector& Offset);
-public:
 
 protected:
 	virtual void BeginPlay() override;
@@ -81,17 +84,25 @@ protected:
 private:
 	void SpawnTargets();
 	void SpawnTarget(FName Tag, FName Key, const FVector& HalfExtent, const FVector& Offset);
-	void StartNight(int32 NewNight);
+	void StartNight(int32 NewNight, int32 RestoredStep = 0);
+	void AdvanceTo(int32 NextStep, const FText& NextObjective);
 	void SetObjective(const FText& Text);
 	void SaveNight() const;
 	int32 LoadNight() const;
+	int32 LoadCheckpointStep() const;
+	void UpdateDoors(bool bSnap = false);
+	void TickDoors(float DeltaSeconds);
 	void TeleportPlayerToLobby() const;
+	bool BuildVanShot(FTransform& OutCamera);
 
 	int32 Night = 1;
-	// Per-night progress: 0 = arrived, 1 = memory read, 2 = item carried
+	// Each night has its own sequence. A checkpoint stores the next safe beat.
 	int32 Step = 0;
 	FText Objective;
 	bool bEnded = false;
+	bool bRestarting = false;
+	EUndertowEnding CompletedEnding = EUndertowEnding::None;
+	FTimerHandle CatchTimer;
 
 	UPROPERTY()
 	TArray<TObjectPtr<AUndertowStoryInteract>> Targets;
@@ -100,6 +111,20 @@ private:
 	TObjectPtr<class AUndertowTenant> Tenant;
 
 	void StageTenantForNight();
+	void UpdatePackedProps() const;
 	bool MarkerTransform(FName Tag, FTransform& Out) const;
 	bool bHuntDone = false;
+	bool bIntakeClosed = false;
+	TSet<FName> FoundExtras;
+
+	struct FDoorMotion
+	{
+		TWeakObjectPtr<AActor> Actor;
+		FTransform Closed;
+		float Progress = 0.f;
+		bool bHinged = false;
+		bool bReceiver = false;
+		bool bOpen = false;
+	};
+	TArray<FDoorMotion> Doors;
 };

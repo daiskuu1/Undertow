@@ -286,4 +286,5 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT / "PanelVan_Cabin.blend"))
 
 
-main()
+if __name__ == "__main__":
+    main()

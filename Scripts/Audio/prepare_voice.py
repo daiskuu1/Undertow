@@ -14,10 +14,14 @@ from prepare_ambience import OUTPUT, SAMPLE_RATE, filter_band, frame, save
 
 
 VOICEMAIL = (
-    "It's me. I put the kettle on. If you're still coming, use your key. "
-    "The light over your door's gone out again. I'll leave mine on."
+    "To ja. Nastawiłam wodę na herbatę. Jak jeszcze wpadniesz, masz klucz. "
+    "Znowu zgasło światło nad twoimi drzwiami. U mnie będzie się paliło."
 )
-DEATH = "You came too late."
+DEATH = "Już za późno."
+BROADCAST = (
+    "Jeśli ktoś tego słucha, o dwudziestej trzeciej siedemnaście na dole wciąż byli ludzie. "
+    "Ich nazwiska są w raporcie. Nie pozwólcie wyrwać tej kartki."
+)
 
 
 def voice(model, text, speed):
@@ -67,11 +71,14 @@ def close_voice(raw):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("model", type=Path, help="Local en_GB-cori-high ONNX file")
+    parser.add_argument("model", type=Path, help="Local pl_PL-gosia-medium ONNX file")
+    parser.add_argument("--broadcast-only", action="store_true")
     arguments = parser.parse_args()
     model = arguments.model.resolve(strict=True)
-    save("S_Grandmother_Voicemail", voicemail(voice(model, VOICEMAIL, 1.16)), -7, 0.055)
-    save("S_Grandmother_TooLate", close_voice(voice(model, DEATH, 1.28)), -11, 0.07)
+    if not arguments.broadcast_only:
+        save("S_Grandmother_Voicemail", voicemail(voice(model, VOICEMAIL, 1.16)), -7, 0.055)
+        save("S_Grandmother_TooLate", close_voice(voice(model, DEATH, 1.28)), -11, 0.07)
+    save("S_Grandmother_Broadcast", voicemail(voice(model, BROADCAST, 1.16)), -7, 0.06)
 
 
 if __name__ == "__main__":

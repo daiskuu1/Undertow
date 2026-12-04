@@ -6,6 +6,8 @@
 
 class UStaticMeshComponent;
 class UPointLightComponent;
+class UCapsuleComponent;
+class USkeletalMeshComponent;
 
 UENUM(BlueprintType)
 enum class ETenantState : uint8
@@ -17,7 +19,7 @@ enum class ETenantState : uint8
 	Search,    // lost the player (hidden): drifts to last seen point, then leaves
 };
 
-// The Tenant: posed wet-coat mesh, no navmesh needed. Drives audio threat and light flicker.
+// The Tenant follows the authored doorway route and keeps its feet on the floor.
 UCLASS(NotPlaceable)
 class UNDERTOW_API AUndertowTenant : public AActor
 {
@@ -42,10 +44,15 @@ protected:
 private:
 	bool PlayerCanSeeMe(float& OutDistance) const;
 	bool PlayerIsHidden() const;
+	FVector FloorPosition() const;
+	FVector PursuitTarget(const FVector& Target) const;
+	void Face(const FVector& Target, float DeltaSeconds);
 	void MoveToward(const FVector& Target, float Speed, float DeltaSeconds);
 	void FlickerLights(float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UCapsuleComponent> Body;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USkeletalMeshComponent> WalkingMesh;
 
 	ETenantState State = ETenantState::Dormant;
 	float StateTime = 0.f;
@@ -53,6 +60,7 @@ private:
 	FVector LastSeenPlayer = FVector::ZeroVector;
 	int32 SearchWaypoint = 0;
 	float AtSpotTime = 0.f;
+	float StepDistance = 0.f;
 
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> PressureLights;
 	TArray<float> BaseIntensity;

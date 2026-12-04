@@ -5,9 +5,10 @@
 #include "GameFramework/HUD.h"
 #include "UndertowMenu.generated.h"
 
-class UPointLightComponent;
 class UStaticMeshComponent;
 class ACameraActor;
+class UTexture2D;
+class UFont;
 
 // Menu scenery: exterior camera push-in, drifting fireflies, lit 4B window.
 UCLASS(NotPlaceable)
@@ -22,9 +23,10 @@ protected:
 private:
 	struct FFly { FVector Home; FVector Phase; float Speed; };
 	TArray<FFly> Flies;
-	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> FlyLights;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> FlyGlows;
 	UPROPERTY() TObjectPtr<ACameraActor> Cam;
+	FVector CameraOrigin = FVector::ZeroVector;
+	FVector CameraAim = FVector::ZeroVector;
 	float Time = 0.f;
 };
 
@@ -42,6 +44,8 @@ protected:
 	virtual void BeginPlay() override;
 private:
 	void Button(FName Id, const FString& Label, float X, float Y, float W, float H, float Scale);
+	UPROPERTY() TObjectPtr<UTexture2D> TitleArt;
+	UPROPERTY() TObjectPtr<UFont> MenuFont;
 	FName Hover;
 	bool bOptions = false;
 	float Opened = 0.f;

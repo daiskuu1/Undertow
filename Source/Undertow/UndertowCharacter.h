@@ -63,6 +63,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Hiding")
 	bool IsHoldingBreath() const { return bHiding && bBreathKey && Breath > 0.f; }
 
+	void ResetForNight();
+
 	UFUNCTION(BlueprintPure, Category = "Hiding")
 	float GetBreathPercent() const { return Breath; }
 
@@ -119,6 +121,7 @@ private:
 	// Interaction
 	void OnInteractPressed();
 	void OnPausePressed();
+	void OnReadObjectivePressed();
 	AActor* TraceForInteractable() const;
 	void UpdateFocus();
 	void SetFocus(AActor* NewFocus);
@@ -136,6 +139,7 @@ private:
 	void TickQARoute(float DeltaSeconds);
 	void QAProbe(const TCHAR* Label) const;
 	bool bQARoute = false;
+	bool bQAWorld = false;
 	int32 QARIndex = 0;
 	int32 QARPhase = 0;
 	float QARTime = 0.f;

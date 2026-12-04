@@ -7,6 +7,7 @@
 #include "UndertowInteractable.h"
 #include "UndertowAudioDirector.h"
 #include "UndertowHUD.h"
+#include "UndertowStoryInteract.h"
 #include "Engine/World.h"
 #include "CollisionQueryParams.h"
 #include "Misc/CommandLine.h"
@@ -49,6 +50,8 @@ void AUndertowCharacter::BeginPlay()
 	bQARun = FParse::Param(FCommandLine::Get(), TEXT("UndertowQA"));
 	bQAInteract = FParse::Param(FCommandLine::Get(), TEXT("UndertowQAInteract"));
 	bQARoute = FParse::Param(FCommandLine::Get(), TEXT("UndertowQARoute"));
+	bQAWorld = FParse::Param(FCommandLine::Get(), TEXT("UndertowQAWorld"));
+	bQARoute = bQARoute || bQAWorld;
 	if (bQARoute)
 	{
 		bQARun = false; // "UndertowQA" prefix also matches this flag
@@ -76,6 +79,7 @@ void AUndertowCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	PlayerInputComponent->BindAction("Flashlight", IE_Pressed, this, &AUndertowCharacter::ToggleFlashlight);
 	PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &AUndertowCharacter::OnInteractPressed);
 	PlayerInputComponent->BindAction("Pause", IE_Pressed, this, &AUndertowCharacter::OnPausePressed).bExecuteWhenPaused = true;
+	PlayerInputComponent->BindAction("ReadObjective", IE_Pressed, this, &AUndertowCharacter::OnReadObjectivePressed);
 	PlayerInputComponent->BindAction("HoldBreath", IE_Pressed, this, &AUndertowCharacter::BreathPressed);
 	PlayerInputComponent->BindAction("HoldBreath", IE_Released, this, &AUndertowCharacter::BreathReleased);
 }
@@ -108,6 +112,14 @@ void AUndertowCharacter::ToggleFlashlight()
 	{
 		SetFlashlightState(GetBatteryPercent() <= LowBatteryFraction ? EFlashlightState::Dim : EFlashlightState::On);
 	}
+}
+
+void AUndertowCharacter::ResetForNight()
+{
+	bBreathKey = false;
+	Breath = 1.f;
+	BatteryRemainingSeconds = BatteryCapacitySeconds;
+	SetFlashlightState(EFlashlightState::Off);
 }
 
 void AUndertowCharacter::Tick(float DeltaSeconds)
@@ -377,12 +389,15 @@ void AUndertowCharacter::TickQA(float DeltaSeconds)
 
 namespace UndertowRoute
 {
-	// Kind: 0 = walk, 1 = probe (face Yaw/Pitch, log trace), 2 = screenshot (face, settle, capture)
+	// Kind: 0 = walk, 1 = probe after turning, 2 = screenshot, 3 = take the receiver key.
 	struct FStep { const TCHAR* Name; float X; float Y; int32 Kind; float Yaw; float Pitch; };
 
 	// Stair flights: up flight A runs +X on lane Y=-136, up flight B runs -X on lane Y=+136.
 	static const FStep Steps[] = {
+		{ TEXT("stair_sign_position"),  474, -63, 0, 0, 0 },
+		{ TEXT("shot_stair_sign"),       474, -63, 2, -59, 15 },
 		{ TEXT("lobby_to_stairs"),      640, -136, 0, 0, 0 },
+		{ TEXT("shot_stair_flight"),    640, -136, 2, 0, 3 },
 		{ TEXT("L1_flightA_mid"),      1170, -136, 0, 0, 0 },
 		{ TEXT("L1_mid_cross"),        1170,  136, 0, 0, 0 },
 		{ TEXT("L1_flightB_landing2"),  645,  136, 0, 0, 0 },
@@ -430,6 +445,48 @@ namespace UndertowRoute
 		{ TEXT("shot_pos_entrance"),    -60,  -60, 0, 0, 0 },
 		{ TEXT("shot_lobby_van"),       -60,  -60, 2, 150, -6 },
 	};
+
+	static const FStep WorldSteps[] = {
+		{ TEXT("stairs_ground"), 640, -136, 0, 0, 0 },
+		{ TEXT("stairs_mid_lower"), 1170, -136, 0, 0, 0 },
+		{ TEXT("stairs_mid_upper"), 1170, 136, 0, 0, 0 },
+		{ TEXT("stairs_floor_two"), 630, 136, 0, 0, 0 },
+		{ TEXT("caretaker_room"), 275, 136, 0, 0, 0 },
+		{ TEXT("shot_Caretaker"), 275, 136, 2, 180, -10 },
+		{ TEXT("caretaker_to_stairs"), 645, 136, 0, 0, 0 },
+		{ TEXT("down_upper_half"), 1170, 136, 0, 0, 0 },
+		{ TEXT("down_lower_half"), 1170, -136, 0, 0, 0 },
+		{ TEXT("down_to_lobby"), 645, -136, 0, 0, 0 },
+		{ TEXT("lobby_exit"), 205, -28, 0, 0, 0 },
+		{ TEXT("out_of_door"), -122, -18, 0, 0, 0 },
+		{ TEXT("parking_exit"), -790, -32, 0, 0, 0 },
+		{ TEXT("shot_ForestDrive"), -790, -32, 2, 174, -2 },
+		{ TEXT("through_gate"), -2530, 69, 0, 0, 0 },
+		{ TEXT("to_cabin_junction"), -3584, 192, 0, 0, 0 },
+		{ TEXT("shot_CabinFromRoad"), -3584, 192, 2, 90, 1 },
+		{ TEXT("cabin_front"), -3584, 970, 0, 0, 0 },
+		{ TEXT("cabin_inside"), -3584, 1510, 0, 0, 0 },
+		{ TEXT("shot_InsideCabin"), -3584, 1510, 2, 143, -11 },
+		{ TEXT("cabin_exit"), -3584, 973, 0, 0, 0 },
+		{ TEXT("back_to_road"), -3584, 118, 0, 0, 0 },
+		{ TEXT("to_pump_junction"), -5968, 41, 0, 0, 0 },
+		{ TEXT("shot_PumpRoad"), -5968, 41, 2, -90, 3 },
+		{ TEXT("pump_entry"), -5968, -909, 0, 0, 0 },
+		{ TEXT("pump_main_hall"), -5955, -1679, 0, 0, 0 },
+		{ TEXT("pump_office"), -6220, -1812, 0, 0, 0 },
+		{ TEXT("shot_PumpRoom"), -6220, -1812, 2, -130, -11 },
+		{ TEXT("pump_office_return"), -5917, -1702, 0, 0, 0 },
+		{ TEXT("pump_exit"), -5968, -704, 0, 0, 0 },
+		{ TEXT("return_to_main_road"), -5968, 150, 0, 0, 0 },
+		{ TEXT("before_breakwater"), -8110, 148, 0, 0, 0 },
+		{ TEXT("shot_Breakwater"), -8110, 148, 2, 179, 2 },
+		{ TEXT("to_receiver_key"), -9390, 183, 0, 0, 0 },
+		{ TEXT("use_receiver_key"), -9390, 183, 3, 166, -28 },
+		{ TEXT("over_breakwater"), -9960, 148, 0, 0, 0 },
+		{ TEXT("beacon_apron"), -10955, 148, 0, 0, 0 },
+		{ TEXT("beacon_inside"), -11221, 148, 0, 0, 0 },
+		{ TEXT("shot_BeaconRadio"), -11221, 148, 2, 180, -10 },
+	};
 }
 
 void AUndertowCharacter::QAProbe(const TCHAR* Label) const
@@ -457,7 +514,9 @@ void AUndertowCharacter::TickQARoute(float DeltaSeconds)
 	{
 		return; // settle after load
 	}
-	if (QARIndex >= UE_ARRAY_COUNT(Steps))
+	const TConstArrayView<FStep> Route = bQAWorld
+		? TConstArrayView<FStep>(WorldSteps) : TConstArrayView<FStep>(Steps);
+	if (QARIndex >= Route.Num())
 	{
 		UE_LOG(LogTemp, Log, TEXT("QAR: route complete loc=%s"), *GetActorLocation().ToString());
 		bQARoute = false;
@@ -465,7 +524,7 @@ void AUndertowCharacter::TickQARoute(float DeltaSeconds)
 		return;
 	}
 
-	const FStep& S = Steps[QARIndex];
+	const FStep& S = Route[QARIndex];
 	AController* C = GetController();
 	auto Next = [this]() { ++QARIndex; QARPhase = 0; QARSegTime = 0.f; };
 
@@ -500,6 +559,20 @@ void AUndertowCharacter::TickQARoute(float DeltaSeconds)
 	{
 		QAProbe(S.Name);
 		UE_LOG(LogTemp, Log, TEXT("QAR: focus at %s = %s"), S.Name, GetFocusedActor() ? *GetFocusedActor()->GetName() : TEXT("none"));
+		Next();
+	}
+	else if (S.Kind == 3 && QARSegTime > 0.55f)
+	{
+		const AUndertowStoryInteract* Focus = Cast<AUndertowStoryInteract>(GetFocusedActor());
+		if (!Focus || Focus->GetKey() != "receiver_key")
+		{
+			UE_LOG(LogTemp, Error, TEXT("QAR: could not reach receiver key from the path"));
+			UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			bQARoute = false;
+			return;
+		}
+		OnInteractPressed();
+		UE_LOG(LogTemp, Display, TEXT("QAR: used the receiver key through the player input path"));
 		Next();
 	}
 	else if (S.Kind == 2)
@@ -589,4 +662,15 @@ void AUndertowCharacter::OnPausePressed()
 {
 	if (APlayerController* PC = Cast<APlayerController>(GetController()))
 		if (AUndertowHUD* H = Cast<AUndertowHUD>(PC->GetHUD())) H->TogglePause();
+}
+
+void AUndertowCharacter::OnReadObjectivePressed()
+{
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (AUndertowHUD* HUD = Cast<AUndertowHUD>(PC->GetHUD()))
+		{
+			HUD->ReadObjective();
+		}
+	}
 }

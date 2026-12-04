@@ -8,5 +8,9 @@ These are 1K maps from Poly Haven under its [CC0 asset license](https://polyhave
 | Terrazzo | [Terrazzo Tiles, Amal Kumar](https://polyhaven.com/a/terrazzo_tiles) |
 | Timber | [Wood Floor Worn, Dimitrios Savva](https://polyhaven.com/a/wood_floor_worn) |
 | Asphalt | [Bitumen, Rob Tuytel](https://polyhaven.com/a/bitumen) |
+| Forest floor (menu) | [Forest Ground 03, Rob Tuytel](https://polyhaven.com/a/forrest_ground_03) |
+| Slate roof (menu) | [Roof Slates 02, Rob Tuytel](https://polyhaven.com/a/roof_slates_02) |
+| Van paint wear | [Rusty Metal Sheet, Amal Kumar](https://polyhaven.com/a/rusty_metal_sheet) |
+| Packing box mesh and textures | [Cardboard Box 01, Rahul Chaudhary](https://polyhaven.com/a/cardboard_box_01) |
 
 `T_WindowRain.png` is original to UNDERTOW. The texture script in `Blender/Scripts` makes the small drops and streaks that move down the glass.

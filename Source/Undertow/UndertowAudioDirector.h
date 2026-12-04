@@ -6,6 +6,7 @@
 
 class USoundBase;
 class UAudioComponent;
+class USoundAttenuation;
 
 // Ambient pressure: rain bed, distant building sounds at UT_ markers, footsteps,
 // delayed "copied" footsteps (night 2+), and heartbeat/breath driven by threat 0..1.
@@ -30,13 +31,18 @@ public:
 	// Called by the player on each footstep.
 	void PlayerStep(const FVector& Location);
 
-	// Short local radio sting in 3B (voicemail beat).
 	void PlayRadioAt(const FVector& Location);
-
-	void SetNight(int32 InNight) { Night = InNight; }
+	void PlayVoicemailAt(const FVector& Location);
+	void PlayBroadcastAt(const FVector& Location);
+	void PlayValveAt(const FVector& Location);
+	void PlayDeathLine();
+	void PlayDoorAt(const FVector& Location);
+	void SetFinaleMix(bool bCabin);
+	void SetNight(int32 InNight);
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
 	USoundBase* Load(const TCHAR* Name) const;
@@ -52,11 +58,20 @@ private:
 	UPROPERTY() TObjectPtr<USoundBase> Lift;
 	UPROPERTY() TObjectPtr<USoundBase> RadioStatic;
 	UPROPERTY() TObjectPtr<USoundBase> RadioMelody;
+	UPROPERTY() TObjectPtr<USoundBase> Voicemail;
+	UPROPERTY() TObjectPtr<USoundBase> Broadcast;
+	UPROPERTY() TObjectPtr<USoundBase> DeathLine;
+	UPROPERTY() TObjectPtr<USoundBase> Door;
+	UPROPERTY() TObjectPtr<USoundAttenuation> RoomAttenuation;
 
 	float Threat = 0.f;
 	float SmoothedThreat = 0.f;
+	float RainVolume = 0.37f;
 	int32 Night = 1;
 	int32 StepIndex = 0;
+	bool bTitle = false;
+	bool bFinale = false;
+	FTimerHandle RadioTimer;
 	float FoghornTimer = 12.f;
 	float PipeTimer = 25.f;
 	float LiftTimer = 40.f;
