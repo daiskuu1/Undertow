@@ -8,3 +8,5 @@ These are 1K maps from Poly Haven under its [CC0 asset license](https://polyhave
 | Terrazzo | [Terrazzo Tiles, Amal Kumar](https://polyhaven.com/a/terrazzo_tiles) |
 | Timber | [Wood Floor Worn, Dimitrios Savva](https://polyhaven.com/a/wood_floor_worn) |
 | Asphalt | [Bitumen, Rob Tuytel](https://polyhaven.com/a/bitumen) |
+
+`T_WindowRain.png` is original to UNDERTOW. The texture script in `Blender/Scripts` makes the small drops and streaks that move down the glass.
