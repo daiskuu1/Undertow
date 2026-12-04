@@ -107,8 +107,8 @@ def shell():
         # Put the plaque on the jamb wall. The 3B leaf is open and the 4B leaf moves.
         door_x = 368 if f == "3B" else -105
         x = door_x + 89
-        reposition(f"RoomNumberBacking_{f}", (x, 259, z + 171), scale=(35, 3.5, 23))
-        reposition(f"RoomNumber_{f}", (x, 256, z + 179), -90)
+        reposition(f"RoomNumberBacking_{f}", (x, 260.5, z + 171), scale=(35, 3.5, 23))
+        reposition(f"RoomNumber_{f}", (x, 258, z + 179), -90)
         SCENE[f"RoomNumber_{f}"].text_render.set_world_size(16)
     place("Stairwell masonry core", "wall", (727, 1106, -13, 13, -12, 1262))
     for f in range(3):
@@ -242,7 +242,7 @@ def outside():
                 shape="Sphere", collision=False)
     sky.static_mesh_component.set_cast_shadow(False)
 
-    for x, y, label_text in ((-1120, 344, "DROGA"), (-3910, 486, "LEŚNICZÓWKA"),
+    for x, y, label_text in ((-1120, 344, "DROGA"), (-3910, 486, "CHATKA"),
                              (-6230, -180, "POMPOWNIA"), (-8195, 297, "FALOCHRON")):
         place("Road sign post", "iron", (x - 4, x + 4, y - 4, y + 4, -2, 164))
         place("Road sign face", "trim", (x - 11, x + 11, y - 78, y + 78, 118, 157), collision=False)
@@ -352,7 +352,7 @@ def cabin():
     fixture("Cabin porch lantern", (-3590, 1050, 229), (1, .60, .28), 1550, 590)
     fixture("Cabin table lamp", (-3800, 1570, 234), (1, .76, .50), 1600, 620)
     fixture("Cabin bunk reflected moon", (-3260, 1680, 241), (.45, .60, .82), 470, 560)
-    text("Cabin number", (-3740, 1073, 193), "LEŚNICZÓWKA", -90)
+    text("Cabin number", (-3740, 1073, 193), "CHATKA", -90)
 
 
 def pumphouse():
@@ -385,8 +385,8 @@ def pumphouse():
     place("Bypass wheel", "brass", (-5489, -5443, -1730, -1646, 100, 177), shape="Cylinder", pitch=90,
           tags=("UT_BypassWheel",))
     mark("UT_PressureBypass", (-5518, -1689, 136), 0)
-    text("Intake label", (-5638, -1021, 200), "DOPŁYW", 180, 12)
-    text("Bypass label", (-5487, -1689, 203), "OBEJŚCIE", 180, 12)
+    text("Intake label", (-5638, -1021, 200), "WLOT", 180, 12)
+    text("Bypass label", (-5487, -1689, 203), "POMOCNICZY", 180, 12)
     desk = place("Pump office desk", "wood", (-6488, -6281, -2070, -1936, 0, 87))
     desk.set_actor_hidden_in_game(True)
     prop("Pump report desk", "SM_ArchiveDesk", (-6385, -2003, 0), 180, (207, 134, 87))
@@ -413,7 +413,7 @@ def extra_landmarks():
         place("Bus bench bracket", "iron", (x - 10, x + 10, 641, 692, 2, 45))
     place("Bus bench timber seat", "wood", (-1795, -1417, 629, 693, 43, 53))
     place("Bus stop painted board", "trim", (-1763, -1431, 727, 734, 112, 203), collision=False)
-    text("Old bus timetable heading", (-1597, 726, 194), "ROZKŁAD JAZDY", -90, 17)
+    text("Old bus timetable heading", (-1597, 726, 194), "AUTOBUS", -90, 17)
     for index in range(5):
         row = 120 + index * 12
         place("Timetable worn rule", "card", (-1742, -1453, 722, 726, row, row + 2.3), collision=False)
@@ -433,8 +433,10 @@ def extra_landmarks():
     place("Lookout south wind screen", "wood", (-3482, -2930, -4077, -4064, 23, 127))
     place("Lookout west railing", "wood", (-3492, -3477, -4067, -3676, 23, 109))
     place("Lookout east railing", "wood", (-2934, -2919, -4067, -3676, 23, 109))
+    for x in (-3416, -3243):
+        place("Signal display upright", "wood", (x - 8, x + 8, -4061, -4041, 23, 201))
     place("Signal display board", "trim", (-3419, -3240, -4052, -4031, 107, 210))
-    text("Signal board header", (-3333, -4030, 193), "SYGNAŁY", 90, 18)
+    text("Signal board header", (-3333, -4030, 193), "ALARM", 90, 18)
     for x in (-3380, -3333, -3290):
         place("Signal board painted flash", "amber", (x - 8, x + 8, -4030, -4028, 143, 148),
               collision=False)
@@ -448,6 +450,7 @@ def extra_landmarks():
     fixture("Watch trail first light", (-3239, -463, 256), (.51, .65, .81), 830, 597)
     fixture("Watch route low light", (-3189, -2682, 332), (.47, .61, .80), 860, 710)
     fixture("Lookout amber practical", (-3239, -3891, 226), (1, .66, .35), 1390, 655)
+    fixture("Faint pines beyond the lookout", (-3970, -4550, 690), (.36, .51, .72), 2600, 1500)
 
 
 def beacon():
@@ -478,7 +481,7 @@ def beacon():
     place("Storm glass on tide rail", "amber", (-10429, -10408, 232, 241, 53, 78), shape="Cylinder")
     fixture("Beacon wet concrete spill", (-11115, 179, 207), (.63, .76, .91), 1440, 680)
     fixture("Beacon interior reading light", (-11291, 219, 211), (1.0, .73, .45), 1230, 488)
-    text("Beacon station sign", (-11060, 350, 187), "NASŁUCH", 0)
+    text("Beacon station sign", (-11060, 350, 187), "STACJA", 0)
 
 
 def main():
