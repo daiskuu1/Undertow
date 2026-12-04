@@ -1,6 +1,7 @@
 #include "UndertowGameMode.h"
 #include "UndertowCharacter.h"
 #include "UndertowNightDirector.h"
+#include "UndertowAudioDirector.h"
 #include "Engine/World.h"
 
 AUndertowGameMode::AUndertowGameMode()
@@ -15,5 +16,9 @@ void AUndertowGameMode::StartPlay()
 	if (GetWorld() && !AUndertowNightDirector::Get(this))
 	{
 		GetWorld()->SpawnActor<AUndertowNightDirector>();
+	}
+	if (GetWorld() && !AUndertowAudioDirector::Get(this))
+	{
+		GetWorld()->SpawnActor<AUndertowAudioDirector>();
 	}
 }

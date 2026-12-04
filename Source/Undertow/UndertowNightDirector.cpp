@@ -1,6 +1,7 @@
 #include "UndertowNightDirector.h"
 #include "UndertowStoryInteract.h"
 #include "UndertowCharacter.h"
+#include "UndertowAudioDirector.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -85,6 +86,7 @@ void AUndertowNightDirector::StartNight(int32 NewNight)
 	case 2: SetObjective(LOCTEXT("N2", "Collect the radio from 3B.")); break;
 	default: SetObjective(LOCTEXT("N3", "The light in 4B is on.")); break;
 	}
+	if (AUndertowAudioDirector* Audio = AUndertowAudioDirector::Get(this)) Audio->SetNight(Night);
 	UE_LOG(LogTemp, Log, TEXT("Night: start night %d"), Night);
 	OnNightChanged.Broadcast(Night);
 }
@@ -123,6 +125,7 @@ void AUndertowNightDirector::HandleInteract(FName Key, AUndertowCharacter* Playe
 	if (Key == TEXT("memory"))
 	{
 		const bool bCard = Night == 1;
+		if (!bCard) { for (TActorIterator<AActor> It(GetWorld()); It; ++It) if (It->ActorHasTag(TEXT("UT_Radio_3B"))) { if (AUndertowAudioDirector* A = AUndertowAudioDirector::Get(this)) A->PlayRadioAt(It->GetActorLocation()); break; } }
 		OnStoryText.Broadcast(bCard ? FName("card") : FName("voicemail"), bCard
 			? LOCTEXT("Card", "Happy birthday. I meant to give you this in person. Come by when the rain lets up. I'll keep the light on.")
 			: LOCTEXT("Voice", "It's me. I put the kettle on. If you're still coming, use your key. The light over your door's gone out again. I'll leave mine on."));

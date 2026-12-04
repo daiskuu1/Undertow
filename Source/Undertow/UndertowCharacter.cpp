@@ -5,6 +5,7 @@
 #include "Components/InputComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "UndertowInteractable.h"
+#include "UndertowAudioDirector.h"
 #include "Engine/World.h"
 #include "CollisionQueryParams.h"
 #include "Misc/CommandLine.h"
@@ -110,6 +111,20 @@ void AUndertowCharacter::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	UpdateFocus(); // clears focus on look-away, range, blockers or destroyed targets
+
+	// Footsteps: one step per ~140 cm walked on the ground.
+	if (GetCharacterMovement()->IsMovingOnGround())
+	{
+		StepDistance += GetVelocity().Size2D() * DeltaSeconds;
+		if (StepDistance >= 140.f)
+		{
+			StepDistance = 0.f;
+			if (AUndertowAudioDirector* Audio = AUndertowAudioDirector::Get(this))
+			{
+				Audio->PlayerStep(GetActorLocation());
+			}
+		}
+	}
 
 	if (bQARun)
 	{

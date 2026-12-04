@@ -131,6 +131,7 @@ private:
 	float QATime = 0.f;
 	float QAChargeAtOff = 0.f;
 
+	float StepDistance = 0.f;
 	float DefaultCapacitySeconds = 90.f;
 	float BatteryRemainingSeconds = 90.f;
 	EFlashlightState FlashlightState = EFlashlightState::Off;
