@@ -54,7 +54,7 @@ void AUndertowTenant::BeginPlay()
 		TEXT("/Game/Environment/Tenant/Rig/SK_Tenant_Rig.SK_Tenant_Rig"));
 	UAnimSequence* Walk = LoadObject<UAnimSequence>(nullptr,
 		TEXT("/Game/Environment/Tenant/Rig/A_TenantWalk.A_TenantWalk"));
-	if (Rig && Walk)
+	if (Rig && Walk && Rig->GetSkeleton() && Walk->GetSkeleton() == Rig->GetSkeleton())
 	{
 		WalkingMesh->SetSkeletalMesh(Rig);
 		WalkingMesh->PlayAnimation(Walk, true);

@@ -43,6 +43,11 @@ def main():
     animation = unreal.load_asset(f"{DESTINATION}/A_TenantWalk")
     if not isinstance(mesh, unreal.SkeletalMesh) or not isinstance(animation, unreal.AnimSequence):
         raise RuntimeError(f"Skeletal mesh or walk import missing: {unreal.EditorAssetLibrary.list_assets(DESTINATION)}")
+    skeleton = mesh.get_editor_property("skeleton")
+    if not isinstance(skeleton, unreal.Skeleton) or animation.get_editor_property("skeleton") != skeleton:
+        raise RuntimeError("The mesh and walk must share the same saved skeleton")
+    if not unreal.EditorAssetLibrary.save_loaded_asset(skeleton, only_if_is_dirty=False):
+        raise RuntimeError(f"Unable to save the skeleton: {skeleton.get_path_name()}")
     material_slots = mesh.get_editor_property("materials")
     for slot in material_slots:
         key = str(slot.material_slot_name)
@@ -58,7 +63,7 @@ def main():
     mesh.set_editor_property("materials", material_slots)
     unreal.EditorAssetLibrary.save_loaded_asset(mesh)
     unreal.EditorAssetLibrary.save_loaded_asset(animation)
-    unreal.log(f"UNDERTOW_TENANT_WALK_READY {mesh.get_path_name()} {animation.get_path_name()}")
+    unreal.log(f"UNDERTOW_TENANT_WALK_READY {mesh.get_path_name()} {animation.get_path_name()} {skeleton.get_path_name()}")
 
 
 if __name__ == "__main__":
