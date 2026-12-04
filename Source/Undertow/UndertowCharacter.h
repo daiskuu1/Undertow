@@ -84,6 +84,14 @@ private:
 	void ToggleFlashlight();
 	void SetFlashlightState(EFlashlightState NewState);
 
+	// QA-only scripted run, active only with the -UndertowQA command-line flag.
+	void TickQA(float DeltaSeconds);
+	void QAShot(const TCHAR* Name);
+	bool bQARun = false;
+	int32 QAStep = 0;
+	float QATime = 0.f;
+	float QAChargeAtOff = 0.f;
+
 	float DefaultCapacitySeconds = 90.f;
 	float BatteryRemainingSeconds = 90.f;
 	EFlashlightState FlashlightState = EFlashlightState::Off;

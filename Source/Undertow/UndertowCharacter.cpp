@@ -4,6 +4,10 @@
 #include "Components/SpotLightComponent.h"
 #include "Components/InputComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+#include "Kismet/KismetSystemLibrary.h"
 
 AUndertowCharacter::AUndertowCharacter()
 {
@@ -33,6 +37,16 @@ void AUndertowCharacter::BeginPlay()
 	BatteryRemainingSeconds = BatteryCapacitySeconds;
 	Flashlight->SetIntensity(FullIntensity);
 	SetFlashlightState(EFlashlightState::Off);
+
+#if UE_BUILD_SHIPPING
+	bQARun = false; // QA flag is ignored in Shipping: it can never drive the pawn or quit the game
+#else
+	bQARun = FParse::Param(FCommandLine::Get(), TEXT("UndertowQA"));
+#endif
+	if (bQARun)
+	{
+		UE_LOG(LogTemp, Log, TEXT("QA: run start, default capacity=%.1fs"), DefaultCapacitySeconds);
+	}
 }
 
 void AUndertowCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -78,6 +92,11 @@ void AUndertowCharacter::ToggleFlashlight()
 void AUndertowCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	if (bQARun)
+	{
+		TickQA(DeltaSeconds);
+	}
 
 	if (!IsFlashlightLit())
 	{
@@ -126,7 +145,117 @@ void AUndertowCharacter::SetFlashlightState(EFlashlightState NewState)
 
 void AUndertowCharacter::UndertowBattery(float CapacitySeconds)
 {
+#if !UE_BUILD_SHIPPING // test override is disabled in Shipping
 	BatteryCapacitySeconds = CapacitySeconds > 0.f ? CapacitySeconds : DefaultCapacitySeconds;
 	BatteryRemainingSeconds = BatteryCapacitySeconds;
 	SetFlashlightState(EFlashlightState::Off);
+#endif
+}
+
+// ---------------- QA-only scripted run (-UndertowQA) ----------------
+
+void AUndertowCharacter::QAShot(const TCHAR* Name)
+{
+	const FString File = FPaths::ProjectSavedDir() / TEXT("Screenshots/QA") / FString(Name) + TEXT(".png");
+	FScreenshotRequest::RequestScreenshot(File, false, false);
+	UE_LOG(LogTemp, Log, TEXT("QA: screenshot requested %s"), *File);
+}
+
+void AUndertowCharacter::TickQA(float DeltaSeconds)
+{
+	QATime += DeltaSeconds;
+
+	switch (QAStep)
+	{
+	case 0: // settle, capture OFF frame
+		if (QATime > 2.f)
+		{
+			QAShot(TEXT("QA_Flashlight_Off"));
+			QAStep = 10; QATime = 0.f;
+		}
+		break;
+	case 10: // let the OFF capture finish before lighting
+		if (QATime > 0.5f)
+		{
+			UndertowBattery(10.f);
+			ToggleFlashlight();
+			QAStep = 1; QATime = 0.f;
+		}
+		break;
+	case 1: // capture ON frame
+		if (QATime > 1.f)
+		{
+			UE_LOG(LogTemp, Log, TEXT("QA: ON state=%s"), *UEnum::GetValueAsString(FlashlightState));
+			QAShot(TEXT("QA_Flashlight_On"));
+			QAStep = 2; QATime = 0.f;
+		}
+		break;
+	case 2: // wait for DIM, capture, then switch off
+		if (FlashlightState == EFlashlightState::Dim && QATime > 0.5f)
+		{
+			UE_LOG(LogTemp, Log, TEXT("QA: DIM reached at remaining=%.2fs"), BatteryRemainingSeconds);
+			QAShot(TEXT("QA_Flashlight_Dim"));
+			QAStep = 3; QATime = 0.f;
+		}
+		break;
+	case 3:
+		if (QATime > 0.5f)
+		{
+			ToggleFlashlight();
+			QAChargeAtOff = BatteryRemainingSeconds;
+			QAStep = 4; QATime = 0.f;
+		}
+		break;
+	case 4: // no drain while off
+		if (QATime > 2.f)
+		{
+			UE_LOG(LogTemp, Log, TEXT("QA: off-drain check before=%.3f after=%.3f -> %s"),
+				QAChargeAtOff, BatteryRemainingSeconds,
+				FMath::IsNearlyEqual(QAChargeAtOff, BatteryRemainingSeconds) ? TEXT("PASS") : TEXT("FAIL"));
+			ToggleFlashlight();
+			QAStep = 5; QATime = 0.f;
+		}
+		break;
+	case 5: // wait for DEAD, then verify rejection
+		if (FlashlightState == EFlashlightState::Dead)
+		{
+			ToggleFlashlight();
+			UE_LOG(LogTemp, Log, TEXT("QA: after toggle at zero state=%s lit=%d -> %s"),
+				*UEnum::GetValueAsString(FlashlightState), IsFlashlightLit() ? 1 : 0,
+				FlashlightState == EFlashlightState::Dead ? TEXT("PASS") : TEXT("FAIL"));
+			UndertowBattery(0.f);
+			UE_LOG(LogTemp, Log, TEXT("QA: restored capacity=%.1fs remaining=%.1fs"),
+				BatteryCapacitySeconds, BatteryRemainingSeconds);
+			UE_LOG(LogTemp, Log, TEXT("QA: start loc=%s yaw=%.1f"), *GetActorLocation().ToString(), GetControlRotation().Yaw);
+			QAStep = 6; QATime = 0.f;
+		}
+		break;
+	case 6: // walk into the test wall for 4 s
+		AddMovementInput(GetActorForwardVector(), 1.f);
+		if (QATime > 4.f)
+		{
+			UE_LOG(LogTemp, Log, TEXT("QA: after walk loc=%s (test wall face at X=487.5)"), *GetActorLocation().ToString());
+			QAStep = 7; QATime = 0.f;
+		}
+		break;
+	case 7: // look around
+		AddControllerYawInput(1.f);
+		AddControllerPitchInput(-0.3f);
+		if (QATime > 1.f)
+		{
+			UE_LOG(LogTemp, Log, TEXT("QA: after look yaw=%.1f pitch=%.1f"), GetControlRotation().Yaw, GetControlRotation().Pitch);
+			QAStep = 8; QATime = 0.f;
+		}
+		break;
+	case 8:
+		if (QATime > 1.f)
+		{
+			UE_LOG(LogTemp, Log, TEXT("QA: run complete"));
+			QAStep = 9;
+			UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+		}
+		break;
+	default:
+		break;
+	}
 }
