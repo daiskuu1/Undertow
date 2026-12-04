@@ -23,6 +23,7 @@ SOUNDS = (
     "S_Grandmother_Voicemail",
     "S_Grandmother_TooLate",
 )
+LOOPS = {"S_Rain_Interior_Loop", "S_Heartbeat", "S_Breath"}
 
 
 def main():
@@ -48,8 +49,9 @@ def main():
         sound = unreal.EditorAssetLibrary.load_asset(asset_path)
         if not isinstance(sound, unreal.SoundWave):
             raise RuntimeError(f"SoundWave import failed: {asset_path}")
-        if name == "S_Rain_Interior_Loop" and not sound.get_editor_property("looping"):
+        if name in LOOPS:
             sound.set_editor_property("looping", True)
+            sound.set_editor_property("virtualization_mode", unreal.VirtualizationMode.PLAY_WHEN_SILENT)
             unreal.EditorAssetLibrary.save_loaded_asset(sound)
         unreal.log(f"UNDERTOW_AUDIO_READY {asset_path}")
 
