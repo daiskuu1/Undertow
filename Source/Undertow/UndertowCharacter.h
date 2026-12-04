@@ -59,6 +59,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Hiding")
 	bool IsHiding() const { return bHiding; }
 
+	// True while hiding and holding breath with meter left.
+	UFUNCTION(BlueprintPure, Category = "Hiding")
+	bool IsHoldingBreath() const { return bHiding && bBreathKey && Breath > 0.f; }
+
+	UFUNCTION(BlueprintPure, Category = "Hiding")
+	float GetBreathPercent() const { return Breath; }
+
 	// Enter: move into Inside and lock movement. Exit: move to Exit and unlock.
 	void SetHiding(bool bInHiding, const FTransform& Where);
 
@@ -140,6 +147,10 @@ private:
 
 	float StepDistance = 0.f;
 	bool bHiding = false;
+	bool bBreathKey = false;
+	float Breath = 1.f;
+	void BreathPressed() { bBreathKey = true; }
+	void BreathReleased() { bBreathKey = false; }
 	float DefaultCapacitySeconds = 90.f;
 	float BatteryRemainingSeconds = 90.f;
 	EFlashlightState FlashlightState = EFlashlightState::Off;

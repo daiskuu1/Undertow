@@ -174,6 +174,14 @@ void AUndertowTenant::Tick(float DeltaSeconds)
 
 	case ETenantState::Search:
 		MoveToward(LastSeenPlayer, 90.f, DeltaSeconds);
+		// Passing the wardrobe: breathing gives the player away.
+		if (const AUndertowCharacter* HP = Cast<AUndertowCharacter>(Player)) if (HP->IsHiding() && !HP->IsHoldingBreath() && Dist < 160.f && StateTime > 2.f)
+		{
+			UE_LOG(LogTemp, Log, TEXT("Tenant: heard breathing"));
+			SetState(ETenantState::Dormant);
+			if (AUndertowNightDirector* N = AUndertowNightDirector::Get(this)) N->OnPlayerCaught();
+			break;
+		}
 		if (!PlayerIsHidden() && Dist < 300.f && StateTime > 1.f) SetState(ETenantState::Hunt);
 		else if (StateTime > 9.f)
 		{

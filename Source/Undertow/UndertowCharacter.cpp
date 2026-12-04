@@ -74,6 +74,8 @@ void AUndertowCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	PlayerInputComponent->BindAxis("LookUp", this, &AUndertowCharacter::LookUp);
 	PlayerInputComponent->BindAction("Flashlight", IE_Pressed, this, &AUndertowCharacter::ToggleFlashlight);
 	PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &AUndertowCharacter::OnInteractPressed);
+	PlayerInputComponent->BindAction("HoldBreath", IE_Pressed, this, &AUndertowCharacter::BreathPressed);
+	PlayerInputComponent->BindAction("HoldBreath", IE_Released, this, &AUndertowCharacter::BreathReleased);
 }
 
 void AUndertowCharacter::MoveForward(float Value)
@@ -111,6 +113,9 @@ void AUndertowCharacter::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	UpdateFocus(); // clears focus on look-away, range, blockers or destroyed targets
+
+	// Breath meter: drains 1/6 s while held in hiding, refills in ~4 s otherwise.
+	Breath = IsHoldingBreath() ? FMath::Max(0.f, Breath - DeltaSeconds / 6.f) : FMath::Min(1.f, Breath + DeltaSeconds / 4.f);
 
 	// Footsteps: one step per ~140 cm walked on the ground.
 	if (GetCharacterMovement()->IsMovingOnGround())
