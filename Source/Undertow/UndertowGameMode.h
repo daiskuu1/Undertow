@@ -10,4 +10,5 @@ class UNDERTOW_API AUndertowGameMode : public AGameModeBase
 	GENERATED_BODY()
 public:
 	AUndertowGameMode();
+	virtual void StartPlay() override;
 };

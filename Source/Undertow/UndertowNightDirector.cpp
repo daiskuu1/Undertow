@@ -1,0 +1,200 @@
+#include "UndertowNightDirector.h"
+#include "UndertowStoryInteract.h"
+#include "UndertowCharacter.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/PlayerStart.h"
+#include "Misc/ConfigCacheIni.h"
+
+#define LOCTEXT_NAMESPACE "UndertowNight"
+
+namespace
+{
+	const TCHAR* SaveSection = TEXT("Undertow.Progress");
+}
+
+AUndertowNightDirector::AUndertowNightDirector()
+{
+	PrimaryActorTick.bCanEverTick = false;
+}
+
+AUndertowNightDirector* AUndertowNightDirector::Get(const UObject* WorldContext)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (!World) return nullptr;
+	for (TActorIterator<AUndertowNightDirector> It(World); It; ++It) return *It;
+	return nullptr;
+}
+
+void AUndertowNightDirector::BeginPlay()
+{
+	Super::BeginPlay();
+	SpawnTargets();
+	StartNight(LoadNight());
+}
+
+void AUndertowNightDirector::SpawnTarget(FName Tag, FName Key, const FVector& HalfExtent, const FVector& Offset)
+{
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (!It->ActorHasTag(Tag)) continue;
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AUndertowStoryInteract* T = GetWorld()->SpawnActor<AUndertowStoryInteract>(
+			It->GetActorLocation() + Offset, FRotator::ZeroRotator, P);
+		if (T)
+		{
+			T->Setup(this, Key, HalfExtent);
+			Targets.Add(T);
+			UE_LOG(LogTemp, Log, TEXT("Night: target %s on %s at %s"), *Key.ToString(), *Tag.ToString(), *T->GetActorLocation().ToString());
+		}
+		return;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("Night: marker %s not found"), *Tag.ToString());
+}
+
+void AUndertowNightDirector::SpawnTargets()
+{
+	// Volumes sit slightly in front of the surface so the approach trace hits them first.
+	SpawnTarget(TEXT("UT_Memory_3B"), TEXT("memory"), FVector(24, 28, 22), FVector(0, 0, 14));
+	SpawnTarget(TEXT("UT_Pack_3B"), TEXT("pack"), FVector(24, 20, 18), FVector(0, -12, 0));
+	SpawnTarget(TEXT("UT_Van_Interact"), TEXT("van"), FVector(12, 70, 50), FVector(15, 0, 0));
+	SpawnTarget(TEXT("UT_End_4B"), TEXT("door4b"), FVector(55, 10, 100), FVector(0, -12, 0));
+}
+
+void AUndertowNightDirector::StartNight(int32 NewNight)
+{
+	Night = FMath::Clamp(NewNight, 1, 3);
+	Step = 0;
+	bEnded = false;
+	SaveNight();
+
+	// 4B story light follows Night 3 only.
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->ActorHasTag(TEXT("UT_FinaleLight")) || It->ActorHasTag(TEXT("UT_FinaleLightLens")))
+		{
+			It->GetRootComponent()->SetVisibility(Night == 3, true);
+		}
+	}
+
+	switch (Night)
+	{
+	case 1: SetObjective(LOCTEXT("N1", "Collect the first box from 3B.")); break;
+	case 2: SetObjective(LOCTEXT("N2", "Collect the radio from 3B.")); break;
+	default: SetObjective(LOCTEXT("N3", "The light in 4B is on.")); break;
+	}
+	UE_LOG(LogTemp, Log, TEXT("Night: start night %d"), Night);
+	OnNightChanged.Broadcast(Night);
+}
+
+void AUndertowNightDirector::SetObjective(const FText& Text)
+{
+	Objective = Text;
+	UE_LOG(LogTemp, Log, TEXT("Night: objective \"%s\""), *Text.ToString());
+	OnObjectiveChanged.Broadcast(Text);
+}
+
+bool AUndertowNightDirector::IsAvailable(FName Key) const
+{
+	if (bEnded) return false;
+	if (Key == TEXT("memory")) return Night < 3 && Step == 0;
+	if (Key == TEXT("pack"))   return Night < 3 && Step == 1;
+	if (Key == TEXT("van"))    return Night == 3 || Step == 2 || Step == 0; // Step 0: explains why to return
+	if (Key == TEXT("door4b")) return Night == 3;
+	return false;
+}
+
+FText AUndertowNightDirector::GetPromptFor(FName Key) const
+{
+	if (Key == TEXT("memory")) return Night == 1 ? LOCTEXT("PCard", "Read the card") : LOCTEXT("PTape", "Play the message");
+	if (Key == TEXT("pack"))   return Night == 1 ? LOCTEXT("PBox", "Take the box") : LOCTEXT("PRadio", "Take the radio");
+	if (Key == TEXT("van"))    return Night == 3 ? LOCTEXT("PLeave", "Leave") : LOCTEXT("PVan", "Open the van");
+	if (Key == TEXT("door4b")) return LOCTEXT("P4B", "Open 4B");
+	return FText::GetEmpty();
+}
+
+void AUndertowNightDirector::HandleInteract(FName Key, AUndertowCharacter* Player)
+{
+	if (!IsAvailable(Key)) return;
+	UE_LOG(LogTemp, Log, TEXT("Night: use %s (night %d step %d)"), *Key.ToString(), Night, Step);
+
+	if (Key == TEXT("memory"))
+	{
+		const bool bCard = Night == 1;
+		OnStoryText.Broadcast(bCard ? FName("card") : FName("voicemail"), bCard
+			? LOCTEXT("Card", "Happy birthday. I meant to give you this in person. Come by when the rain lets up. I'll keep the light on.")
+			: LOCTEXT("Voice", "It's me. I put the kettle on. If you're still coming, use your key. The light over your door's gone out again. I'll leave mine on."));
+		Step = 1;
+		SetObjective(bCard ? LOCTEXT("TakeBox", "Take the box.") : LOCTEXT("TakeRadio", "Take the radio."));
+	}
+	else if (Key == TEXT("pack"))
+	{
+		Step = 2;
+		SetObjective(Night == 1 ? LOCTEXT("BoxVan", "Bring the box to the van.") : LOCTEXT("RadioVan", "Bring the radio to the van."));
+	}
+	else if (Key == TEXT("van"))
+	{
+		if (Night == 3)
+		{
+			bEnded = true;
+			UE_LOG(LogTemp, Log, TEXT("Night: ENDING LeaveInVan"));
+			OnEnding.Broadcast(EUndertowEnding::LeaveInVan);
+			return;
+		}
+		if (Step < 2)
+		{
+			OnStoryText.Broadcast("van_empty", LOCTEXT("VanEmpty", "There's nothing to load yet. 3B is still waiting."));
+			return;
+		}
+		StartNight(Night + 1);
+		TeleportPlayerToLobby();
+	}
+	else if (Key == TEXT("door4b"))
+	{
+		bEnded = true;
+		UE_LOG(LogTemp, Log, TEXT("Night: ENDING Open4B"));
+		OnEnding.Broadcast(EUndertowEnding::Open4B);
+	}
+}
+
+void AUndertowNightDirector::RestartNight()
+{
+	OnStoryText.Broadcast("death", LOCTEXT("Death", "You came too late."));
+	StartNight(Night);
+	TeleportPlayerToLobby();
+}
+
+void AUndertowNightDirector::TeleportPlayerToLobby() const
+{
+	APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0);
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+	{
+		if (Pawn && It->ActorHasTag(TEXT("UT_LobbyStart")))
+		{
+			Pawn->TeleportTo(It->GetActorLocation(), It->GetActorRotation());
+			if (AController* C = Pawn->GetController()) C->SetControlRotation(It->GetActorRotation());
+			return;
+		}
+	}
+}
+
+void AUndertowNightDirector::SaveNight() const
+{
+	GConfig->SetInt(SaveSection, TEXT("Night"), Night, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+int32 AUndertowNightDirector::LoadNight() const
+{
+	int32 Saved = 1;
+	GConfig->GetInt(SaveSection, TEXT("Night"), Saved, GGameUserSettingsIni);
+#if !UE_BUILD_SHIPPING
+	int32 Forced = 0;
+	if (FParse::Value(FCommandLine::Get(), TEXT("UndertowNight="), Forced)) Saved = Forced;
+#endif
+	return Saved;
+}
+
+#undef LOCTEXT_NAMESPACE
