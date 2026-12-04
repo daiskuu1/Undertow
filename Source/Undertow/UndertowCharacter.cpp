@@ -4,6 +4,9 @@
 #include "Components/SpotLightComponent.h"
 #include "Components/InputComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "UndertowInteractable.h"
+#include "Engine/World.h"
+#include "CollisionQueryParams.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
@@ -42,6 +45,12 @@ void AUndertowCharacter::BeginPlay()
 	bQARun = false; // QA flag is ignored in Shipping: it can never drive the pawn or quit the game
 #else
 	bQARun = FParse::Param(FCommandLine::Get(), TEXT("UndertowQA"));
+	bQAInteract = FParse::Param(FCommandLine::Get(), TEXT("UndertowQAInteract"));
+	if (bQAInteract)
+	{
+		bQARun = false; // FParse::Param("UndertowQA") would also match the longer flag
+		UE_LOG(LogTemp, Log, TEXT("QAI: run start, reach=%.0f"), InteractDistance);
+	}
 #endif
 	if (bQARun)
 	{
@@ -57,6 +66,7 @@ void AUndertowCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	PlayerInputComponent->BindAxis("Turn", this, &AUndertowCharacter::Turn);
 	PlayerInputComponent->BindAxis("LookUp", this, &AUndertowCharacter::LookUp);
 	PlayerInputComponent->BindAction("Flashlight", IE_Pressed, this, &AUndertowCharacter::ToggleFlashlight);
+	PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &AUndertowCharacter::OnInteractPressed);
 }
 
 void AUndertowCharacter::MoveForward(float Value)
@@ -93,9 +103,15 @@ void AUndertowCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	UpdateFocus(); // clears focus on look-away, range, blockers or destroyed targets
+
 	if (bQARun)
 	{
 		TickQA(DeltaSeconds);
+	}
+	if (bQAInteract)
+	{
+		TickQAInteract(DeltaSeconds);
 	}
 
 	if (!IsFlashlightLit())
@@ -150,6 +166,70 @@ void AUndertowCharacter::UndertowBattery(float CapacitySeconds)
 	BatteryRemainingSeconds = BatteryCapacitySeconds;
 	SetFlashlightState(EFlashlightState::Off);
 #endif
+}
+
+// ---------------- Interaction ----------------
+
+AActor* AUndertowCharacter::TraceForInteractable() const
+{
+	const UWorld* World = GetWorld();
+	if (!World || !Camera)
+	{
+		return nullptr;
+	}
+	const FVector Start = Camera->GetComponentLocation();
+	const FVector End = Start + Camera->GetForwardVector() * InteractDistance;
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(UndertowInteract), false, this);
+	FHitResult Hit;
+	if (!World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+	{
+		return nullptr;
+	}
+	// First visibility blocker wins: a wall in front of a target hides it.
+	AActor* HitActor = Hit.GetActor();
+	if (IsValid(HitActor) && HitActor->Implements<UUndertowInteractable>()
+		&& IUndertowInteractable::Execute_CanInteract(HitActor, const_cast<AUndertowCharacter*>(this)))
+	{
+		return HitActor;
+	}
+	return nullptr;
+}
+
+void AUndertowCharacter::SetFocus(AActor* NewFocus)
+{
+	if (FocusedActor.Get() == NewFocus && (NewFocus != nullptr || !FocusedActor.IsStale()))
+	{
+		return;
+	}
+	FocusedActor = NewFocus;
+	UE_LOG(LogTemp, Log, TEXT("Interact: focus=%s"), NewFocus ? *NewFocus->GetName() : TEXT("none"));
+	OnFocusChanged.Broadcast(NewFocus);
+}
+
+void AUndertowCharacter::UpdateFocus()
+{
+	SetFocus(TraceForInteractable());
+}
+
+FText AUndertowCharacter::GetFocusPrompt() const
+{
+	AActor* Target = FocusedActor.Get();
+	return IsValid(Target) ? IUndertowInteractable::Execute_GetInteractionText(Target) : FText::GetEmpty();
+}
+
+void AUndertowCharacter::OnInteractPressed()
+{
+	// Re-trace at press time so stale focus can never fire through a wall or out of range.
+	AActor* Target = TraceForInteractable();
+	SetFocus(Target);
+	if (!Target)
+	{
+		UE_LOG(LogTemp, Log, TEXT("Interact: press, no valid target"));
+		return;
+	}
+	UE_LOG(LogTemp, Log, TEXT("Interact: press -> %s"), *Target->GetName());
+	IUndertowInteractable::Execute_Interact(Target, this);
 }
 
 // ---------------- QA-only scripted run (-UndertowQA) ----------------
@@ -254,6 +334,55 @@ void AUndertowCharacter::TickQA(float DeltaSeconds)
 			QAStep = 9;
 			UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
 		}
+		break;
+	default:
+		break;
+	}
+}
+
+void AUndertowCharacter::QAFace(float Yaw)
+{
+	if (AController* C = GetController())
+	{
+		C->SetControlRotation(FRotator(0.f, Yaw, 0.f));
+	}
+}
+
+void AUndertowCharacter::TickQAInteract(float DeltaSeconds)
+{
+	QAITime += DeltaSeconds;
+	if (QAITime < 1.f)
+	{
+		return; // let focus update for a few frames after each turn
+	}
+	QAITime = 0.f;
+
+	switch (QAIStep++)
+	{
+	case 0: QAFace(0.f); break;
+	case 1:
+		UE_LOG(LogTemp, Log, TEXT("QAI: CLEAR focus=%s"), GetFocusedActor() ? *GetFocusedActor()->GetName() : TEXT("none"));
+		OnInteractPressed();
+		QAFace(-90.f);
+		break;
+	case 2:
+		UE_LOG(LogTemp, Log, TEXT("QAI: FAR focus=%s"), GetFocusedActor() ? *GetFocusedActor()->GetName() : TEXT("none"));
+		OnInteractPressed();
+		QAFace(90.f);
+		break;
+	case 3:
+		UE_LOG(LogTemp, Log, TEXT("QAI: BLOCKED focus=%s"), GetFocusedActor() ? *GetFocusedActor()->GetName() : TEXT("none"));
+		OnInteractPressed();
+		QAFace(0.f);
+		break;
+	case 4:
+		UE_LOG(LogTemp, Log, TEXT("QAI: BACK focus=%s"), GetFocusedActor() ? *GetFocusedActor()->GetName() : TEXT("none"));
+		OnInteractPressed();
+		break;
+	case 5:
+		UE_LOG(LogTemp, Log, TEXT("QAI: run complete"));
+		bQAInteract = false;
+		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
 		break;
 	default:
 		break;

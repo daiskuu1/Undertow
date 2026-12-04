@@ -17,6 +17,7 @@ enum class EFlashlightState : uint8
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnFlashlightStateChanged, EFlashlightState, NewState);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnFocusChanged, AActor*, NewFocus);
 
 UCLASS()
 class UNDERTOW_API AUndertowCharacter : public ACharacter
@@ -44,6 +45,19 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Flashlight")
 	FOnFlashlightStateChanged OnFlashlightStateChanged;
+
+	// ---- Read-only interaction focus for the HUD ----
+	// Currently focused interactable actor, or null.
+	UFUNCTION(BlueprintPure, Category = "Interaction")
+	AActor* GetFocusedActor() const { return FocusedActor.Get(); }
+
+	// Prompt text of the focused actor; empty when nothing is focused.
+	UFUNCTION(BlueprintPure, Category = "Interaction")
+	FText GetFocusPrompt() const;
+
+	// Fires whenever focus changes (NewFocus is null when focus is lost).
+	UPROPERTY(BlueprintAssignable, Category = "Interaction")
+	FOnFocusChanged OnFocusChanged;
 
 	// PIE console (~): "UndertowBattery 10" sets a 10 s test battery (refilled).
 	// "UndertowBattery 0" restores the production default.
@@ -76,6 +90,10 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Input")
 	float LookSensitivity = 1.f;
 
+	// Max reach of the E interaction trace, from the camera (cm).
+	UPROPERTY(EditAnywhere, Category = "Interaction", meta = (ClampMin = "10"))
+	float InteractDistance = 225.f;
+
 private:
 	void MoveForward(float Value);
 	void MoveRight(float Value);
@@ -84,10 +102,23 @@ private:
 	void ToggleFlashlight();
 	void SetFlashlightState(EFlashlightState NewState);
 
+	// Interaction
+	void OnInteractPressed();
+	AActor* TraceForInteractable() const;
+	void UpdateFocus();
+	void SetFocus(AActor* NewFocus);
+	TWeakObjectPtr<AActor> FocusedActor;
+
 	// QA-only scripted run, active only with the -UndertowQA command-line flag.
 	void TickQA(float DeltaSeconds);
 	void QAShot(const TCHAR* Name);
 	bool bQARun = false;
+	// QA-only interaction run (-UndertowQAInteract).
+	void TickQAInteract(float DeltaSeconds);
+	void QAFace(float Yaw);
+	bool bQAInteract = false;
+	int32 QAIStep = 0;
+	float QAITime = 0.f;
 	int32 QAStep = 0;
 	float QATime = 0.f;
 	float QAChargeAtOff = 0.f;
