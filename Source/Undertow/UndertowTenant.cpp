@@ -50,6 +50,7 @@ void AUndertowTenant::SetState(ETenantState NewState)
 {
 	State = NewState;
 	StateTime = 0.f;
+	SearchWaypoint = 0;
 	WatchedTime = 0.f;
 	SetActorHiddenInGame(State == ETenantState::Dormant);
 	UE_LOG(LogTemp, Log, TEXT("Tenant: state %s at %s"), *UEnum::GetValueAsString(State), *GetActorLocation().ToString());
@@ -173,7 +174,17 @@ void AUndertowTenant::Tick(float DeltaSeconds)
 		break;
 
 	case ETenantState::Search:
-		MoveToward(LastSeenPlayer, 90.f, DeltaSeconds);
+		{
+			// Route through the 3B doorway (outside, inside, around the open leaf) toward the hiding spot.
+			const float Z = GetActorLocation().Z;
+			const FVector Path[] = { FVector(368, 190, Z), FVector(368, 360, Z), FVector(368, 470, Z), FVector(PLoc.X, PLoc.Y - 70.f, Z) };
+			if (StateTime > 2.f && SearchWaypoint < UE_ARRAY_COUNT(Path))
+			{
+				if (FVector::Dist2D(GetActorLocation(), Path[SearchWaypoint]) < 30.f) ++SearchWaypoint;
+				else MoveToward(Path[SearchWaypoint], 110.f, DeltaSeconds);
+			}
+			else if (StateTime <= 2.f) MoveToward(LastSeenPlayer, 90.f, DeltaSeconds);
+		}
 		// Passing the wardrobe: breathing gives the player away.
 		if (const AUndertowCharacter* HP = Cast<AUndertowCharacter>(Player)) if (HP->IsHiding() && !HP->IsHoldingBreath() && Dist < 160.f && StateTime > 2.f)
 		{
@@ -183,7 +194,7 @@ void AUndertowTenant::Tick(float DeltaSeconds)
 			break;
 		}
 		if (!PlayerIsHidden() && Dist < 300.f && StateTime > 1.f) SetState(ETenantState::Hunt);
-		else if (StateTime > 9.f)
+		else if (StateTime > 14.f)
 		{
 			UE_LOG(LogTemp, Log, TEXT("Tenant: gave up search"));
 			SetState(ETenantState::Dormant);

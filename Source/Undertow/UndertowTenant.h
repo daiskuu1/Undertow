@@ -48,6 +48,7 @@ private:
 	float StateTime = 0.f;
 	float WatchedTime = 0.f;
 	FVector LastSeenPlayer = FVector::ZeroVector;
+	int32 SearchWaypoint = 0;
 
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> PressureLights;
 	TArray<float> BaseIntensity;
