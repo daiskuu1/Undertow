@@ -116,6 +116,7 @@ void AUndertowCharacter::Tick(float DeltaSeconds)
 
 	// Breath meter: drains 1/6 s while held in hiding, refills in ~4 s otherwise.
 	Breath = IsHoldingBreath() ? FMath::Max(0.f, Breath - DeltaSeconds / 6.f) : FMath::Min(1.f, Breath + DeltaSeconds / 4.f);
+	if (bBreathKey && bHiding && Breath <= 0.f) { bBreathKey = false; UE_LOG(LogTemp, Log, TEXT("Hide: out of breath")); } // gasp: must press Q again
 
 	// Footsteps: one step per ~140 cm walked on the ground.
 	if (GetCharacterMovement()->IsMovingOnGround())
