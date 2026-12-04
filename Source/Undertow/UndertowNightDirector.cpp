@@ -6,6 +6,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/PlayerCameraManager.h"
 #include "TimerManager.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -21,7 +22,7 @@ namespace
 
 AUndertowNightDirector::AUndertowNightDirector()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 }
 
 AUndertowNightDirector* AUndertowNightDirector::Get(const UObject* WorldContext)
@@ -36,7 +37,10 @@ void AUndertowNightDirector::BeginPlay()
 {
 	Super::BeginPlay();
 	SpawnTargets();
-	StartNight(LoadNight());
+#if !UE_BUILD_SHIPPING
+	bQAStory = FParse::Param(FCommandLine::Get(), TEXT("UndertowQAStory"));
+#endif
+	StartNight(bQAStory ? 1 : LoadNight());
 }
 
 void AUndertowNightDirector::SpawnTarget(FName Tag, FName Key, const FVector& HalfExtent, const FVector& Offset)
@@ -291,6 +295,52 @@ void AUndertowNightDirector::PlayEnding(EUndertowEnding Ending)
 	FTimerHandle H1, H2;
 	GetWorldTimerManager().SetTimer(H1, [PC]() { if (PC && PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(0.f, 1.f, 3.f, FLinearColor::Black, false, true); }, 6.f, false);
 	GetWorldTimerManager().SetTimer(H2, [this, Ending]() { UE_LOG(LogTemp, Log, TEXT("Night: ending complete")); OnEnding.Broadcast(Ending); }, 9.5f, false);
+}
+
+
+void AUndertowNightDirector::QATeleport(FName Tag, const FVector& Offset)
+{
+	FTransform T;
+	APawn* P = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (P && MarkerTransform(Tag, T)) P->TeleportTo(T.GetLocation() + Offset, P->GetActorRotation());
+}
+
+void AUndertowNightDirector::QAUse(FName Key)
+{
+	AUndertowCharacter* P = Cast<AUndertowCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	UE_LOG(LogTemp, Log, TEXT("QAS: use %s available=%d prompt=\"%s\""), *Key.ToString(), IsAvailable(Key) ? 1 : 0, *GetPromptFor(Key).ToString());
+	HandleInteract(Key, P);
+	UE_LOG(LogTemp, Log, TEXT("QAS: -> night %d step %d objective \"%s\""), Night, Step, *Objective.ToString());
+}
+
+void AUndertowNightDirector::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!bQAStory) return;
+	QATime += DeltaSeconds;
+	if (QATime < 1.5f) return;
+	QATime = 0.f;
+	AUndertowCharacter* P = Cast<AUndertowCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	switch (QAStep++)
+	{
+	case 0: QAUse("van"); break;                  // night 1, nothing to load yet
+	case 1: QAUse("memory"); break;               // card
+	case 2: QAUse("pack"); break;                 // box -> glimpse
+	case 3: UE_LOG(LogTemp, Log, TEXT("QAS: tenant state %s"), Tenant ? *UEnum::GetValueAsString(Tenant->GetState()) : TEXT("none")); QAUse("van"); break; // -> night 2
+	case 4: QAUse("memory"); break;               // voicemail
+	case 5: QATeleport("UT_Hide_3B_Exit", FVector(0,0,0)); QAUse("pack"); break; // radio -> stalk
+	case 6: UE_LOG(LogTemp, Log, TEXT("QAS: tenant state %s"), Tenant ? *UEnum::GetValueAsString(Tenant->GetState()) : TEXT("none")); QAUse("wardrobe"); if (P) P->BreathPressed(); break; // hide + hold breath
+	case 7: case 8: case 9: case 10: case 11: case 12: case 13: case 14:
+		UE_LOG(LogTemp, Log, TEXT("QAS: hiding=%d holding=%d breath=%.2f tenant=%s threat=%.2f"), P && P->IsHiding(), P && P->IsHoldingBreath(), P ? P->GetBreathPercent() : 0.f,
+			Tenant ? *UEnum::GetValueAsString(Tenant->GetState()) : TEXT("none"), AUndertowAudioDirector::Get(this) ? AUndertowAudioDirector::Get(this)->GetThreat() : 0.f);
+		if (QAStep == 9 && Tenant && Tenant->GetState() == ETenantState::Stalk) Tenant->SetState(ETenantState::Hunt); // force the hunt to reach the wardrobe
+		break;
+	case 15: if (P) P->BreathReleased(); if (P && P->IsHiding()) QAUse("wardrobe"); UE_LOG(LogTemp, Log, TEXT("QAS: huntDone=%d objective \"%s\""), bHuntDone, *Objective.ToString()); break;
+	case 16: QAUse("van"); break;                 // -> night 3
+	case 17: UE_LOG(LogTemp, Log, TEXT("QAS: night3 van=%d door4b=%d"), IsAvailable("van"), IsAvailable("door4b")); QAUse("door4b"); break;
+	case 25: UE_LOG(LogTemp, Log, TEXT("QAS: story complete")); bQAStory = false; UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false); break;
+	default: break;
+	}
 }
 
 #undef LOCTEXT_NAMESPACE

@@ -66,6 +66,12 @@ public:
 	void OnPlayerCaught();   // fade line + restart night
 	void OnTenantPassed();   // hunt survived, route opens again
 	void PlayEnding(EUndertowEnding Ending);
+	virtual void Tick(float DeltaSeconds) override;
+private:
+	bool bQAStory = false; int32 QAStep = 0; float QATime = 0.f;
+	void QAUse(FName Key);
+	void QATeleport(FName Tag, const FVector& Offset);
+public:
 
 protected:
 	virtual void BeginPlay() override;

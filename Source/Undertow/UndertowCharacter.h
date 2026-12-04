@@ -149,8 +149,10 @@ private:
 	bool bHiding = false;
 	bool bBreathKey = false;
 	float Breath = 1.f;
+public:
 	void BreathPressed() { bBreathKey = true; }
 	void BreathReleased() { bBreathKey = false; }
+private:
 	float DefaultCapacitySeconds = 90.f;
 	float BatteryRemainingSeconds = 90.f;
 	EFlashlightState FlashlightState = EFlashlightState::Off;
