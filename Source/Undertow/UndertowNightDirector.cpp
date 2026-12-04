@@ -2,6 +2,7 @@
 #include "UndertowStoryInteract.h"
 #include "UndertowCharacter.h"
 #include "UndertowAudioDirector.h"
+#include "UndertowTenant.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -62,6 +63,9 @@ void AUndertowNightDirector::SpawnTargets()
 	SpawnTarget(TEXT("UT_Pack_3B"), TEXT("pack"), FVector(24, 20, 18), FVector(0, -12, 0));
 	SpawnTarget(TEXT("UT_Van_Interact"), TEXT("van"), FVector(12, 70, 50), FVector(15, 0, 0));
 	SpawnTarget(TEXT("UT_End_4B"), TEXT("door4b"), FVector(55, 10, 100), FVector(0, -12, 0));
+	SpawnTarget(TEXT("UT_Hide_3B"), TEXT("wardrobe"), FVector(60, 12, 100), FVector(0, -6, 0));
+	FActorSpawnParameters TP; TP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Tenant = GetWorld()->SpawnActor<AUndertowTenant>(FVector::ZeroVector, FRotator::ZeroRotator, TP);
 }
 
 void AUndertowNightDirector::StartNight(int32 NewNight)
@@ -69,6 +73,8 @@ void AUndertowNightDirector::StartNight(int32 NewNight)
 	Night = FMath::Clamp(NewNight, 1, 3);
 	Step = 0;
 	bEnded = false;
+	bHuntDone = false;
+	if (Tenant) Tenant->SetState(ETenantState::Dormant);
 	SaveNight();
 
 	// 4B story light follows Night 3 only.
@@ -105,6 +111,7 @@ bool AUndertowNightDirector::IsAvailable(FName Key) const
 	if (Key == TEXT("pack"))   return Night < 3 && Step == 1;
 	if (Key == TEXT("van"))    return Night == 3 || Step == 2 || Step == 0; // Step 0: explains why to return
 	if (Key == TEXT("door4b")) return Night == 3;
+	if (Key == TEXT("wardrobe")) return Night == 2;
 	return false;
 }
 
@@ -114,6 +121,7 @@ FText AUndertowNightDirector::GetPromptFor(FName Key) const
 	if (Key == TEXT("pack"))   return Night == 1 ? LOCTEXT("PBox", "Take the box") : LOCTEXT("PRadio", "Take the radio");
 	if (Key == TEXT("van"))    return Night == 3 ? LOCTEXT("PLeave", "Leave") : LOCTEXT("PVan", "Open the van");
 	if (Key == TEXT("door4b")) return LOCTEXT("P4B", "Open 4B");
+	if (Key == TEXT("wardrobe")) { const AUndertowCharacter* P = Cast<AUndertowCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); return P && P->IsHiding() ? LOCTEXT("PLeaveW", "Leave the wardrobe") : LOCTEXT("PHide", "Hide"); }
 	return FText::GetEmpty();
 }
 
@@ -136,6 +144,7 @@ void AUndertowNightDirector::HandleInteract(FName Key, AUndertowCharacter* Playe
 	{
 		Step = 2;
 		SetObjective(Night == 1 ? LOCTEXT("BoxVan", "Bring the box to the van.") : LOCTEXT("RadioVan", "Bring the radio to the van."));
+		StageTenantForNight();
 	}
 	else if (Key == TEXT("van"))
 	{
@@ -153,6 +162,12 @@ void AUndertowNightDirector::HandleInteract(FName Key, AUndertowCharacter* Playe
 		}
 		StartNight(Night + 1);
 		TeleportPlayerToLobby();
+	}
+	else if (Key == TEXT("wardrobe"))
+	{
+		FTransform T;
+		const bool bIn = !Player->IsHiding();
+		if (MarkerTransform(bIn ? FName("UT_Hide_3B_Inside") : FName("UT_Hide_3B_Exit"), T)) Player->SetHiding(bIn, T);
 	}
 	else if (Key == TEXT("door4b"))
 	{
@@ -198,6 +213,46 @@ int32 AUndertowNightDirector::LoadNight() const
 	if (FParse::Value(FCommandLine::Get(), TEXT("UndertowNight="), Forced)) Saved = Forced;
 #endif
 	return Saved;
+}
+
+
+bool AUndertowNightDirector::MarkerTransform(FName Tag, FTransform& Out) const
+{
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->ActorHasTag(Tag)) { Out = It->GetActorTransform(); return true; }
+	}
+	return false;
+}
+
+void AUndertowNightDirector::StageTenantForNight()
+{
+	if (!Tenant) return;
+	FTransform T;
+	if (Night == 1 && MarkerTransform(TEXT("UT_Tenant_N1_Glimpse"), T))
+	{
+		Tenant->PlaceAt(T.GetLocation() - FVector(0, 0, 0), T.Rotator().Yaw);
+		Tenant->SetState(ETenantState::Glimpse);
+	}
+	else if (Night == 2 && !bHuntDone && MarkerTransform(TEXT("UT_Tenant_N2_Enter"), T))
+	{
+		Tenant->PlaceAt(T.GetLocation(), T.Rotator().Yaw);
+		Tenant->SetState(ETenantState::Stalk);
+		SetObjective(LOCTEXT("Hide", "Something is in the corridor. Hide."));
+	}
+}
+
+void AUndertowNightDirector::OnPlayerCaught()
+{
+	APawn* P = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (AUndertowCharacter* C = Cast<AUndertowCharacter>(P)) if (C->IsHiding()) C->SetHiding(false, C->GetActorTransform());
+	RestartNight();
+}
+
+void AUndertowNightDirector::OnTenantPassed()
+{
+	bHuntDone = true;
+	SetObjective(LOCTEXT("RadioVan2", "Bring the radio to the van."));
 }
 
 #undef LOCTEXT_NAMESPACE

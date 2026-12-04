@@ -55,6 +55,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Interaction")
 	FText GetFocusPrompt() const;
 
+	// ---- Hiding (wardrobe) ----
+	UFUNCTION(BlueprintPure, Category = "Hiding")
+	bool IsHiding() const { return bHiding; }
+
+	// Enter: move into Inside and lock movement. Exit: move to Exit and unlock.
+	void SetHiding(bool bInHiding, const FTransform& Where);
+
 	// Fires whenever focus changes (NewFocus is null when focus is lost).
 	UPROPERTY(BlueprintAssignable, Category = "Interaction")
 	FOnFocusChanged OnFocusChanged;
@@ -132,6 +139,7 @@ private:
 	float QAChargeAtOff = 0.f;
 
 	float StepDistance = 0.f;
+	bool bHiding = false;
 	float DefaultCapacitySeconds = 90.f;
 	float BatteryRemainingSeconds = 90.f;
 	EFlashlightState FlashlightState = EFlashlightState::Off;

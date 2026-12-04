@@ -62,6 +62,10 @@ public:
 
 	static AUndertowNightDirector* Get(const UObject* WorldContext);
 
+	// ---- Tenant hooks ----
+	void OnPlayerCaught();   // fade line + restart night
+	void OnTenantPassed();   // hunt survived, route opens again
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -82,4 +86,11 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<AUndertowStoryInteract>> Targets;
+
+	UPROPERTY()
+	TObjectPtr<class AUndertowTenant> Tenant;
+
+	void StageTenantForNight();
+	bool MarkerTransform(FName Tag, FTransform& Out) const;
+	bool bHuntDone = false;
 };

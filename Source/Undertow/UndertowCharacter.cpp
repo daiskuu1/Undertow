@@ -558,3 +558,21 @@ void AUndertowCharacter::TickQAInteract(float DeltaSeconds)
 		break;
 	}
 }
+
+// ---------------- Hiding ----------------
+
+void AUndertowCharacter::SetHiding(bool bInHiding, const FTransform& Where)
+{
+	bHiding = bInHiding;
+	TeleportTo(Where.GetLocation(), Where.Rotator());
+	if (AController* C = GetController())
+	{
+		C->SetControlRotation(Where.Rotator());
+		C->SetIgnoreMoveInput(bInHiding);
+	}
+	if (bInHiding && IsFlashlightLit())
+	{
+		SetFlashlightState(EFlashlightState::Off); // a lit wardrobe gives you away
+	}
+	UE_LOG(LogTemp, Log, TEXT("Hide: %s at %s"), bInHiding ? TEXT("enter") : TEXT("exit"), *Where.GetLocation().ToString());
+}
