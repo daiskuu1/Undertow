@@ -2,11 +2,13 @@
 #include "UndertowCharacter.h"
 #include "UndertowNightDirector.h"
 #include "UndertowAudioDirector.h"
+#include "UndertowHUD.h"
 #include "Engine/World.h"
 
 AUndertowGameMode::AUndertowGameMode()
 {
 	DefaultPawnClass = AUndertowCharacter::StaticClass();
+	HUDClass = AUndertowHUD::StaticClass();
 }
 
 void AUndertowGameMode::StartPlay()

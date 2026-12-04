@@ -262,7 +262,7 @@ void AUndertowCharacter::OnInteractPressed()
 void AUndertowCharacter::QAShot(const TCHAR* Name)
 {
 	const FString File = FPaths::ProjectSavedDir() / TEXT("Screenshots/QA") / FString(Name) + TEXT(".png");
-	FScreenshotRequest::RequestScreenshot(File, false, false);
+	FScreenshotRequest::RequestScreenshot(File, true, false);
 	UE_LOG(LogTemp, Log, TEXT("QA: screenshot requested %s"), *File);
 }
 
@@ -499,7 +499,7 @@ void AUndertowCharacter::TickQARoute(float DeltaSeconds)
 		if (QARPhase == 0 && QARSegTime > 2.5f)
 		{
 			const FString File = FPaths::ProjectSavedDir() / TEXT("Screenshots/Route") / FString(S.Name) + TEXT(".png");
-			FScreenshotRequest::RequestScreenshot(File, false, false);
+			FScreenshotRequest::RequestScreenshot(File, true, false);
 			UE_LOG(LogTemp, Log, TEXT("QAR: screenshot %s loc=%s"), *File, *GetActorLocation().ToString());
 			QARPhase = 1;
 		}
