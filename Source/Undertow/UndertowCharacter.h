@@ -64,6 +64,7 @@ public:
 	bool IsHoldingBreath() const { return bHiding && bBreathKey && Breath > 0.f; }
 
 	void ResetForNight();
+	bool TryRechargeFlashlight(float ExtraSeconds);
 
 	UFUNCTION(BlueprintPure, Category = "Hiding")
 	float GetBreathPercent() const { return Breath; }

@@ -65,6 +65,18 @@ def mark(name, xyz, yaw=0):
     return actor
 
 
+def battery(name, key, xyz, facing):
+    x, y, z = xyz
+    tag = (f"UT_Cell_{key}",)
+    for offset in (-4, 4):
+        bounds = (x - 3.2, x + 3.2, y + offset - 2.8, y + offset + 2.8, z, z + 5.2)
+        place("Flashlight cell sleeve", "red", bounds, shape="Cylinder", pitch=90,
+              collision=False, tags=tag)
+        cap = (x + 2.7, x + 3.8, y + offset - 2.2, y + offset + 2.2, z + .7, z + 4.5)
+        place("Flashlight cell terminal", "brass", cap, shape="Cylinder", pitch=90,
+              collision=False, tags=tag)
+    mark(name, (x, y, z + 14), facing)
+
 def hide(actor):
     actor.set_actor_hidden_in_game(True)
     actor.set_actor_enable_collision(False)
@@ -137,6 +149,10 @@ def shell():
 def caretaker():
     hide(SCENE["ServiceLandingClose"])
     place("2A plank floor", "wood", (-504, 574, -279, 276, 297, 320))
+    place("2A concrete undercroft soffit", "wall", (-510, 3, -286, 287, 280, 298))
+    place("2A undercroft crossbeam", "wall", (-502, -459, -318, 318, 263, 302))
+    for y in (-302, 302):
+        place("2A undercroft masonry pier", "wall", (-504, -458, y - 16, y + 16, -12, 277))
     place("2A ceiling", "wall", (-510, 575, -288, 290, 614, 641))
     place("2A back wall", "wall", (-520, -497, -285, 293, 320, 629))
     place("2A outer wall north", "wall", (-518, 573, -294, -272, 320, 627))
@@ -150,9 +166,9 @@ def caretaker():
     text("2A hall plate", (582, 256, 497), "2A", 0, 20)
     text("2A little office plaque", (574, -78, 519), "DOZORCA", 0)
     place("Caretaker interior wall", "wall", (-517, 142, -16, 5, 320, 622))
-    return_desk = place("Caretaker return desk", "wood", (35, 146, 40, 189, 320, 404))
+    return_desk = place("Caretaker return desk", "wood", (35, 146, 40, 162, 320, 404))
     return_desk.set_actor_hidden_in_game(True)
-    prop("2A writing desk", "SM_ArchiveDesk", (90.5, 114.5, 320), 90, (149, 111, 84))
+    prop("2A writing desk", "SM_ArchiveDesk", (90.5, 101, 320), 90, (122, 111, 84))
     filing = place("Caretaker filing table", "wood", (-379, -259, 100, 249, 320, 404))
     filing.set_actor_hidden_in_game(True)
     prop("2A filing desk", "SM_ArchiveDesk", (-320, 174.5, 320), 90, (149, 120, 84))
@@ -165,6 +181,7 @@ def caretaker():
           tags=("UT_CaretakerKeyProp",))
     mark("UT_Registry", (159, 130, 411), 0)
     mark("UT_CaretakerKey", (-330, 165, 424), 90)
+    battery("UT_BatteryCaretaker", "battery_caretaker", (-304, 221, 404), 90)
     fixture("Warm desk corner", (145, 171, 565), (1.0, .74, .44), 880, 660)
     fixture("Weak bulb over cabinet", (-403, 142, 567), (1.0, .77, .53), 640, 560)
 
@@ -256,9 +273,14 @@ def forest():
     low = load_mesh("SM_ExteriorPine", source, "/Game/Environment/Exterior")
     if not isinstance(low, unreal.StaticMesh):
         raise RuntimeError("Missing background woodland pine")
+    did_change = False
     for i, key in enumerate(("bark", "pine1", "pine2", "pine3")):
-        low.set_material(i, unreal.load_asset(f"{TITLE}/M_Title_{key}"))
-    unreal.EditorAssetLibrary.save_loaded_asset(low)
+        material = unreal.load_asset(f"{TITLE}/M_Title_{key}")
+        if low.get_material(i) != material:
+            low.set_material(i, material)
+            did_change = True
+    if did_change and not unreal.EditorAssetLibrary.save_loaded_asset(low):
+        raise RuntimeError("Could not save the pine's background materials")
     for x in range(-8300, 850, 625):
         for y in range(-4620, 4510, 695):
             px, py = x + RNG.uniform(-165, 165), y + RNG.uniform(-160, 160)
@@ -267,6 +289,8 @@ def forest():
             if -4510 < px < -2700 and 420 < py < 2320:
                 continue
             if -6840 < px < -5160 and -2130 < py < 0:
+                continue
+            if -3660 < px < -2790 and -3960 < py < -135:
                 continue
             if RNG.random() < .24:
                 continue
@@ -373,6 +397,57 @@ def pumphouse():
     fixture("Pump office desk bulb", (-6383, -1909, 242), (1, .77, .53), 1550, 790)
     fixture("Pump approach sconce", (-5980, -742, 214), (.61, .74, .87), 1800, 665)
     text("Pump exterior plaque", (-5767, -786, 212), "POMPOWNIA", 90, 21)
+    place("Pump spare battery rack", "iron", (-6063, -6049, -1522, -1438, 77, 91))
+    for y in (-1506, -1453):
+        place("Pump rack upright", "iron", (-6067, -6055, y - 4, y + 4, 0, 87))
+    battery("UT_BatteryPump", "battery_pump", (-6038, -1477, 91), 0)
+
+
+def extra_landmarks():
+    place("Bus shelter foundation", "wall", (-1900, -1305, 414, 777, -22, 1))
+    place("Bus shelter back panel", "wood", (-1892, -1314, 732, 759, 0, 225))
+    place("Bus shelter sloped roof", "roof", (-1910, -1295, 399, 768, 216, 233), pitch=4)
+    for x in (-1868, -1341):
+        place("Shelter front post", "iron", (x - 7, x + 7, 438, 451, 0, 227))
+    for x in (-1766, -1444):
+        place("Bus bench bracket", "iron", (x - 10, x + 10, 641, 692, 2, 45))
+    place("Bus bench timber seat", "wood", (-1795, -1417, 629, 693, 43, 53))
+    place("Bus stop painted board", "trim", (-1763, -1431, 727, 734, 112, 203), collision=False)
+    text("Old bus timetable heading", (-1597, 726, 194), "ROZKŁAD JAZDY", -90, 17)
+    for index in range(5):
+        row = 120 + index * 12
+        place("Timetable worn rule", "card", (-1742, -1453, 722, 726, row, row + 2.3), collision=False)
+    place("Photograph folded into the board", "card", (-1548, -1517, 717, 721, 135, 157),
+          yaw=6, collision=False)
+    mark("UT_BusPhoto", (-1530, 705, 144), -90)
+    fixture("Bus stop fluorescents", (-1568, 559, 204), (.63, .73, .85), 1120, 520)
+
+    place("South ranger trail", "soil", (-3375, -3045, -3745, -122, -27, -2))
+    place("Lookout boardwalk nose", "wood", (-3438, -3006, -3570, -3290, -16, -1))
+    place("Lookout front step", "wood", (-3370, -3065, -3654, -3551, -14, 11))
+    place("Lookout sheltered deck", "wood", (-3500, -2914, -4090, -3650, -13, 23))
+    place("Weathered lookout roof", "roof", (-3540, -2870, -4125, -3629, 252, 275))
+    for x in (-3468, -2945):
+        for y in (-4059, -3674):
+            place("Lookout post", "wood", (x - 12, x + 12, y - 11, y + 11, 23, 268))
+    place("Lookout south wind screen", "wood", (-3482, -2930, -4077, -4064, 23, 127))
+    place("Lookout west railing", "wood", (-3492, -3477, -4067, -3676, 23, 109))
+    place("Lookout east railing", "wood", (-2934, -2919, -4067, -3676, 23, 109))
+    place("Signal display board", "trim", (-3419, -3240, -4052, -4031, 107, 210))
+    text("Signal board header", (-3333, -4030, 193), "SYGNAŁY", 90, 18)
+    for x in (-3380, -3333, -3290):
+        place("Signal board painted flash", "amber", (x - 8, x + 8, -4030, -4028, 143, 148),
+              collision=False)
+    mark("UT_WatchSignal", (-3333, -4009, 152), 90)
+    place("Watch spare cells bench", "iron", (-3137, -2988, -4026, -3919, 23, 112))
+    battery("UT_BatteryWatch", "battery_watch", (-3039, -3950, 112), 90)
+    for y in (-992, -2121, -3240):
+        place("Trail blaze post", "wood", (-3400, -3387, y - 9, y + 9, -13, 146))
+        place("Trail painted blaze", "red", (-3395, -3379, y - 12, y + 12, 118, 130), collision=False)
+    text("Lookout trail sign", (-3389, -137, 151), "PUNKT 3", 90, 15)
+    fixture("Watch trail first light", (-3239, -463, 256), (.51, .65, .81), 830, 597)
+    fixture("Watch route low light", (-3189, -2682, 332), (.47, .61, .80), 860, 710)
+    fixture("Lookout amber practical", (-3239, -3891, 226), (1, .66, .35), 1390, 655)
 
 
 def beacon():
@@ -435,6 +510,7 @@ def main():
           yaw=-8, collision=False)
     mark("UT_LiftMemento", (497, 221, 117), -90)
     outside()
+    extra_landmarks()
     cabin()
     pumphouse()
     beacon()

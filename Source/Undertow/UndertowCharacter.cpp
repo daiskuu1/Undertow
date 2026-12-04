@@ -122,6 +122,20 @@ void AUndertowCharacter::ResetForNight()
 	SetFlashlightState(EFlashlightState::Off);
 }
 
+bool AUndertowCharacter::TryRechargeFlashlight(float ExtraSeconds)
+{
+	if (BatteryRemainingSeconds >= BatteryCapacitySeconds - 1.f || ExtraSeconds <= 0.f)
+	{
+		return false;
+	}
+	BatteryRemainingSeconds = FMath::Min(BatteryCapacitySeconds, BatteryRemainingSeconds + ExtraSeconds);
+	if (IsFlashlightLit() && GetBatteryPercent() > LowBatteryFraction)
+	{
+		SetFlashlightState(EFlashlightState::On);
+	}
+	return true;
+}
+
 void AUndertowCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -462,6 +476,11 @@ namespace UndertowRoute
 		{ TEXT("parking_exit"), -790, -32, 0, 0, 0 },
 		{ TEXT("shot_ForestDrive"), -790, -32, 2, 174, -2 },
 		{ TEXT("through_gate"), -2530, 69, 0, 0, 0 },
+		{ TEXT("turn_to_watch"), -3210, 56, 0, 0, 0 },
+		{ TEXT("watch_trail_mid"), -3210, -2350, 0, 0, 0 },
+		{ TEXT("watch_platform"), -3210, -3825, 0, 0, 0 },
+		{ TEXT("shot_ForestWatch"), -3210, -3825, 2, -113, -4 },
+		{ TEXT("watch_back_to_road"), -3210, 70, 0, 0, 0 },
 		{ TEXT("to_cabin_junction"), -3584, 192, 0, 0, 0 },
 		{ TEXT("shot_CabinFromRoad"), -3584, 192, 2, 90, 1 },
 		{ TEXT("cabin_front"), -3584, 970, 0, 0, 0 },

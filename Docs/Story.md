@@ -18,4 +18,4 @@ Na falochronie stoi zamknięta stacja nasłuchu. Klucz jest w metalowej skrzynce
 
 Możesz zanieść raport pod 4B. W środku czekają dwie filiżanki. Nazajutrz na klatce ktoś wywiesza listę nazwisk. Jeśli odjedziesz z taśmą, w lusterku widać część mokrego płaszcza. Za lasem taśma dobiega końca, a głos dalej słychać.
 
-Bilet przy windzie, zabawka w leśniczówce i kawałek szkła na falochronie zdradzają drobiazgi z życia w bloku. Możesz przejść historię bez zbierania ich.
+Bilet przy windzie, zdjęcie przy rozkładzie, zabawka w leśniczówce, sygnały ze stanowiska w lesie i kawałek szkła na falochronie zdradzają drobiazgi z życia w bloku. Możesz przejść historię bez zbierania ich. W 2A, przy stanowisku w lesie i w pompowni da się znaleźć zapasowe baterie.

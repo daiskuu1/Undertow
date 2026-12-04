@@ -36,7 +36,13 @@ namespace
 
 	bool IsOptionalMemory(FName Key)
 	{
-		return Key == "toy" || Key == "tide_glass" || Key == "lift_ticket";
+		return Key == "toy" || Key == "tide_glass" || Key == "lift_ticket"
+			|| Key == "bus_photo" || Key == "watch_signal";
+	}
+
+	bool IsBattery(FName Key)
+	{
+		return Key == "battery_caretaker" || Key == "battery_watch" || Key == "battery_pump";
 	}
 }
 
@@ -119,6 +125,11 @@ void AUndertowNightDirector::SpawnTargets()
 	SpawnTarget(TEXT("UT_CabinToy"), TEXT("toy"), FVector(15, 16, 25), FVector::ZeroVector);
 	SpawnTarget(TEXT("UT_BreakwaterCache"), TEXT("tide_glass"), FVector(16, 18, 22), FVector::ZeroVector);
 	SpawnTarget(TEXT("UT_LiftMemento"), TEXT("lift_ticket"), FVector(18, 11, 19), FVector::ZeroVector);
+	SpawnTarget(TEXT("UT_BusPhoto"), TEXT("bus_photo"), FVector(23, 18, 21), FVector::ZeroVector);
+	SpawnTarget(TEXT("UT_WatchSignal"), TEXT("watch_signal"), FVector(23, 22, 23), FVector::ZeroVector);
+	SpawnTarget(TEXT("UT_BatteryCaretaker"), TEXT("battery_caretaker"), FVector(17, 15, 17), FVector::ZeroVector);
+	SpawnTarget(TEXT("UT_BatteryWatch"), TEXT("battery_watch"), FVector(17, 15, 17), FVector::ZeroVector);
+	SpawnTarget(TEXT("UT_BatteryPump"), TEXT("battery_pump"), FVector(17, 15, 17), FVector::ZeroVector);
 	FActorSpawnParameters TP; TP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Tenant = GetWorld()->SpawnActor<AUndertowTenant>(FVector::ZeroVector, FRotator::ZeroRotator, TP);
 }
@@ -224,7 +235,7 @@ void AUndertowNightDirector::SetObjective(const FText& Text)
 bool AUndertowNightDirector::IsAvailable(FName Key) const
 {
 	if (bEnded || bRestarting) return false;
-	if (IsOptionalMemory(Key)) return !FoundExtras.Contains(Key);
+	if (IsOptionalMemory(Key) || IsBattery(Key)) return !FoundExtras.Contains(Key);
 	if (Key == "mailbox") return Night == 1 && Step == 0;
 	if (Key == "memory") return (Night == 1 && Step == 1) || (Night == 2 && Step == NightTwoTapeFound);
 	if (Key == "pack") return (Night == 1 && Step == 2) || (Night == 2 && Step == NightTwoVoiceHeard);
@@ -276,6 +287,9 @@ FText AUndertowNightDirector::GetPromptFor(FName Key) const
 	if (Key == "toy") return LOCTEXT("PInspectToy", "Obejrzyj zabawkę");
 	if (Key == "tide_glass") return LOCTEXT("PInspectGlass", "Obejrzyj szkło");
 	if (Key == "lift_ticket") return LOCTEXT("PInspectLiftTicket", "Przeczytaj kartkę przy windzie");
+	if (Key == "bus_photo") return LOCTEXT("PInspectBusPhoto", "Obejrzyj zdjęcie przy rozkładzie");
+	if (Key == "watch_signal") return LOCTEXT("PInspectSignal", "Przeczytaj sygnały alarmowe");
+	if (IsBattery(Key)) return LOCTEXT("PBattery", "Wymień baterie w latarce");
 	return FText::GetEmpty();
 }
 
@@ -438,12 +452,33 @@ void AUndertowNightDirector::HandleInteract(FName Key, AUndertowCharacter* Playe
 	else if (IsOptionalMemory(Key))
 	{
 		FoundExtras.Add(Key);
-		const FText Detail = Key == "toy"
-			? LOCTEXT("ForestToy", "Pod zabawką schowano paragon z 1998 roku. Na drugiej stronie babcia narysowała kredką ten sam las i dopisała: „Tu też się bałeś.”")
-			: Key == "tide_glass"
-			? LOCTEXT("TideGlass", "Szkło z dna butelki. Patrząc pod światło, można przeczytać wydrapane „23:17”.")
-			: LOCTEXT("LiftTicket", "Z tyłu starego biletu z windy ktoś napisał: „Jeśli zatrzyma się między piętrami, nie odpowiadaj.”");
+		FText Detail;
+		if (Key == "toy")
+			Detail = LOCTEXT("ForestToy", "Pod zabawką schowano paragon z 1998 roku. Na drugiej stronie babcia narysowała kredką ten sam las i dopisała: „Tu też się bałeś.”");
+		else if (Key == "tide_glass")
+			Detail = LOCTEXT("TideGlass", "Szkło z dna butelki. Patrząc pod światło, można przeczytać wydrapane „23:17”.");
+		else if (Key == "bus_photo")
+			Detail = LOCTEXT("BusMemory", "Przy rozkładzie ktoś wsunął zdjęcie z ostatniego dnia lata. Babcia stoi na przystanku w tym samym płaszczu, który pamiętasz z dzieciństwa. Z tyłu: „Daj znać, kiedy ruszysz.”");
+		else if (Key == "watch_signal")
+			Detail = LOCTEXT("WatchMemory", "Przy brzegu wołali o pomoc światłem. Trzy krótkie błyski, przerwa, znowu trzy. Pod tabelką ktoś dopisał, że po północy z lasu odpowiadało czwarte.");
+		else
+			Detail = LOCTEXT("LiftTicket", "Z tyłu starego biletu z windy ktoś napisał: „Jeśli zatrzyma się między piętrami, nie odpowiadaj.”");
 		OnStoryText.Broadcast("card", Detail);
+	}
+	else if (IsBattery(Key) && Player)
+	{
+		if (!Player->TryRechargeFlashlight(63.f))
+		{
+			OnStoryText.Broadcast("van_empty", LOCTEXT("BatteryFull", "Baterie w latarce są jeszcze pełne."));
+			return;
+		}
+		FoundExtras.Add(Key);
+		const FName PropTag(*FString::Printf(TEXT("UT_Cell_%s"), *Key.ToString()));
+		for (TActorIterator<AActor> Actor(GetWorld()); Actor; ++Actor)
+		{
+			if (Actor->ActorHasTag(PropTag)) Actor->SetActorHiddenInGame(true);
+		}
+		OnStoryText.Broadcast("van_empty", LOCTEXT("BatteryChanged", "Nowe baterie. Latarka znów świeci jasno."));
 	}
 }
 
