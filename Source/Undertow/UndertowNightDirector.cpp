@@ -97,8 +97,8 @@ void AUndertowNightDirector::StartNight(int32 NewNight)
 
 	switch (Night)
 	{
-	case 1: SetObjective(LOCTEXT("N1", "Collect the first box from 3B.")); break;
-	case 2: SetObjective(LOCTEXT("N2", "Collect the radio from 3B.")); break;
+	case 1: SetObjective(LOCTEXT("N1", "The first box is still in 3B.")); break;
+	case 2: SetObjective(LOCTEXT("N2", "The radio is upstairs.")); break;
 	default: SetObjective(LOCTEXT("N3", "The light in 4B is on.")); break;
 	}
 	if (AUndertowAudioDirector* Audio = AUndertowAudioDirector::Get(this)) Audio->SetNight(Night);
@@ -152,7 +152,7 @@ void AUndertowNightDirector::HandleInteract(FName Key, AUndertowCharacter* Playe
 	else if (Key == TEXT("pack"))
 	{
 		Step = 2;
-		SetObjective(Night == 1 ? LOCTEXT("BoxVan", "Bring the box to the van.") : LOCTEXT("RadioVan", "Bring the radio to the van."));
+		SetObjective(Night == 1 ? LOCTEXT("BoxVan", "Take the box to the van.") : LOCTEXT("RadioVan", "Take the radio to the van."));
 		StageTenantForNight();
 	}
 	else if (Key == TEXT("van"))
@@ -166,7 +166,7 @@ void AUndertowNightDirector::HandleInteract(FName Key, AUndertowCharacter* Playe
 		}
 		if (Step < 2)
 		{
-			OnStoryText.Broadcast("van_empty", LOCTEXT("VanEmpty", "There's nothing to load yet. 3B is still waiting."));
+			OnStoryText.Broadcast("van_empty", LOCTEXT("VanEmpty", "Nothing to load yet."));
 			return;
 		}
 		StartNight(Night + 1);
@@ -247,7 +247,7 @@ void AUndertowNightDirector::StageTenantForNight()
 	{
 		Tenant->PlaceAt(T.GetLocation(), T.Rotator().Yaw);
 		Tenant->SetState(ETenantState::Stalk);
-		SetObjective(LOCTEXT("Hide", "Something is in the corridor. Hide."));
+		SetObjective(LOCTEXT("Hide", "There's someone in the hall."));
 	}
 }
 
@@ -261,7 +261,7 @@ void AUndertowNightDirector::OnPlayerCaught()
 void AUndertowNightDirector::OnTenantPassed()
 {
 	bHuntDone = true;
-	SetObjective(LOCTEXT("RadioVan2", "Bring the radio to the van."));
+	SetObjective(LOCTEXT("RadioVan2", "The hall is quiet again. Get to the van."));
 }
 
 

@@ -17,7 +17,7 @@ AUndertowGameMode::AUndertowGameMode()
 void AUndertowGameMode::StartPlay()
 {
 	Super::StartPlay();
-	if (bMenu) { GetWorld()->SpawnActor<AUndertowMenuScene>(); if (!AUndertowAudioDirector::Get(this)) GetWorld()->SpawnActor<AUndertowAudioDirector>(); return; }
+	if (bMenu) { GetWorld()->SpawnActor<AUndertowMenuScene>(); if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) { PC->bShowMouseCursor = true; PC->bEnableClickEvents = true; PC->bEnableMouseOverEvents = true; PC->SetInputMode(FInputModeGameAndUI()); if (APawn* Pw = PC->GetPawn()) { Pw->SetActorHiddenInGame(true); Pw->DisableInput(PC); } } if (!AUndertowAudioDirector::Get(this)) GetWorld()->SpawnActor<AUndertowAudioDirector>(); return; }
 	// The night director only runs in maps that have the staging markers.
 	if (GetWorld() && !AUndertowNightDirector::Get(this))
 	{

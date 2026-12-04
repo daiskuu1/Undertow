@@ -10,6 +10,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/Texture2D.h"
+#include "Engine/Font.h"
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
 #include "Misc/CommandLine.h"
@@ -33,10 +35,10 @@ void AUndertowMenuScene::BeginPlay()
 	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	UMaterialInterface* Glow = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Environment/Staging/M_AmberDiffuser.M_AmberDiffuser"));
 	FRandomStream R(7);
-	for (int32 i = 0; i < 18; ++i)
+	for (int32 i = 0; i < 7; ++i)
 	{
 		FFly F;
-		F.Home = FVector(R.FRandRange(-600.f, -250.f), R.FRandRange(-200.f, 200.f), R.FRandRange(60.f, 200.f));
+		F.Home = FVector(R.FRandRange(-500.f, -200.f), R.FRandRange(-60.f, 240.f), R.FRandRange(40.f, 180.f));
 		F.Phase = FVector(R.FRand(), R.FRand(), R.FRand()) * 6.28f;
 		F.Speed = R.FRandRange(0.25f, 0.6f);
 		Flies.Add(F);
@@ -44,7 +46,7 @@ void AUndertowMenuScene::BeginPlay()
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent);
 		L->SetLightColor(FLinearColor(1.f, 0.85f, 0.35f));
-		L->SetIntensity(400.f);
+		L->SetIntensity(40.f);
 		L->SetAttenuationRadius(220.f);
 		L->SetCastShadows(false);
 		L->RegisterComponent();
@@ -54,7 +56,7 @@ void AUndertowMenuScene::BeginPlay()
 		M->SetupAttachment(RootComponent);
 		M->SetStaticMesh(Sphere);
 		if (Glow) M->SetMaterial(0, Glow);
-		M->SetWorldScale3D(FVector(0.045f));
+		M->SetWorldScale3D(FVector(0.02f));
 		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		M->SetCastShadow(false);
 		M->RegisterComponent();
@@ -62,7 +64,7 @@ void AUndertowMenuScene::BeginPlay()
 	}
 
 	FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	Cam = GetWorld()->SpawnActor<ACameraActor>(FVector(-780.f, -150.f, 120.f), FRotator(4.f, 12.f, 0.f), P);
+	Cam = GetWorld()->SpawnActor<ACameraActor>(FVector(-1100.f, -620.f, 90.f), FRotator(3.f, 8.f, 0.f), P);
 	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
 	{
 		PC->SetViewTarget(Cam);
@@ -85,7 +87,7 @@ void AUndertowMenuScene::Tick(float DeltaSeconds)
 		const FVector Pos = F.Home + FVector(FMath::Sin(T + F.Phase.X) * 60.f, FMath::Cos(T * 0.8f + F.Phase.Y) * 50.f, FMath::Sin(T * 1.3f + F.Phase.Z) * 25.f);
 		const float Pulse = 0.35f + 0.65f * FMath::Square(FMath::Max(0.f, FMath::Sin(Time * 1.7f + F.Phase.X * 3.f)));
 		FlyLights[i]->SetWorldLocation(Pos);
-		FlyLights[i]->SetIntensity(450.f * Pulse);
+		FlyLights[i]->SetIntensity(45.f * Pulse);
 		FlyGlows[i]->SetWorldLocation(Pos);
 		FlyGlows[i]->SetVisibility(Pulse > 0.4f);
 	}
@@ -93,7 +95,7 @@ void AUndertowMenuScene::Tick(float DeltaSeconds)
 	if (Cam)
 	{
 		const float S = FMath::Fmod(Time, 60.f) / 60.f;
-		Cam->SetActorLocation(FVector(-780.f + 120.f * S, -150.f + FMath::Sin(Time * 0.1f) * 20.f, 120.f + FMath::Sin(Time * 0.07f) * 8.f));
+		Cam->SetActorLocation(FVector(-1100.f + 40.f * FMath::Sin(Time * 0.05f), -620.f + FMath::Sin(Time * 0.08f) * 15.f, 90.f + FMath::Sin(Time * 0.07f) * 8.f));
 	}
 }
 
@@ -107,56 +109,69 @@ void AUndertowMenuHUD::BeginPlay()
 
 void AUndertowMenuHUD::Button(FName Id, const FString& Label, float X, float Y, float W, float H, float Scale)
 {
+	// Options/back rows in Grenze, same restrained hover as the art labels.
+	UFont* F = LoadObject<UFont>(nullptr, TEXT("/Game/UI/Art/F_Grenze_Regular_Font.F_Grenze_Regular_Font"));
 	const bool bHot = Hover == Id;
-	DrawRect(FLinearColor(0.02f, 0.02f, 0.025f, bHot ? 0.85f : 0.68f), X, Y, W, H);
-	DrawRect(FLinearColor(0.55f, 0.06f, 0.05f, bHot ? 0.9f : 0.35f), X, Y, 4.f * Scale, H); // red edge
-	float TW, TH; GetTextSize(Label, TW, TH, GEngine->GetLargeFont(), 3.0f * Scale);
-	DrawText(Label, bHot ? FLinearColor(1.f, 0.93f, 0.85f) : FLinearColor(0.82f, 0.8f, 0.76f), X + 36.f * Scale, Y + (H - TH) * 0.5f, GEngine->GetLargeFont(), 3.0f * Scale);
-	AddHitBox(FVector2D(X, Y), FVector2D(W, H), Id, true);
+	DrawText(Label, bHot ? FLinearColor(0.95f, 0.92f, 0.86f) : FLinearColor(0.7f, 0.68f, 0.64f), X, Y, F ? F : GEngine->GetLargeFont(), 1.6f * Scale);
+	if (bHot) DrawRect(FLinearColor(0.6f, 0.06f, 0.05f, 0.9f), X - 18.f * Scale, Y + H * 0.35f, 6.f * Scale, 6.f * Scale);
+	AddHitBox(FVector2D(X - 24.f * Scale, Y - 8.f * Scale), FVector2D(W, H), Id, true);
 }
 
 void AUndertowMenuHUD::DrawHUD()
 {
 	Super::DrawHUD();
 	if (!Canvas) return;
-	const float W = Canvas->ClipX, H = Canvas->ClipY, S = H / 720.f;
-	const float Now = GetWorld()->GetTimeSeconds();
-	const float FadeIn = FMath::Clamp((Now - Opened) / 2.5f, 0.f, 1.f);
-
-	// Vignette band on the left so text reads over the scene.
-	DrawRect(FLinearColor(0, 0, 0, 0.45f * FadeIn), 0, 0, W * 0.42f, H);
-
-	// Title: deep blood red with a faint flicker.
-	const float Flick = 0.88f + 0.12f * FMath::Abs(FMath::Sin(Now * 7.3f) * FMath::Sin(Now * 2.1f));
-	DrawText(TEXT("UNDERTOW"), FLinearColor(0.62f * Flick, 0.04f, 0.035f, FadeIn), 120.f * S, 95.f * S, GEngine->GetLargeFont(), 7.5f * S);
-
-	const float BX = 120.f * S, BW = 420.f * S, BH = 84.f * S;
+	const float W = Canvas->ClipX, H = Canvas->ClipY;
+	// Left shadow so the art's black pixels melt into the scene; scene stays visible on the right.
+	for (int32 i = 0; i < 24; ++i) DrawRect(FLinearColor(0, 0, 0, 0.92f * (1.f - i / 24.f)), W * 0.025f * i, 0, W * 0.025f, H);
+	// Fit David's 1280x720 art into the viewport without stretching (letterbox/pillarbox).
+	const float S = FMath::Min(W / 1280.f, H / 720.f);
+	const float OX = (W - 1280.f * S) * 0.5f, OY = (H - 720.f * S) * 0.5f;
+	auto Rect = [&](float X0, float Y0, float X1, float Y1) { return FBox2D(FVector2D(OX + X0 * S, OY + Y0 * S), FVector2D(OX + X1 * S, OY + Y1 * S)); };
+	static UTexture2D* Art = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/Art/T_TitleMenu.T_TitleMenu"));
 	if (!bOptions)
 	{
-		Button("Play", TEXT("GRAJ"), BX, 230.f * S, BW, BH, S);
-		Button("Options", TEXT("OPCJE"), BX, 340.f * S, BW, BH, S);
-		Button("Quit", TEXT("WYJDZ"), BX, 450.f * S, BW, BH, S);
+		if (Art) DrawTexture(Art, OX, OY, 1280.f * S, 720.f * S, 0, 0, 1, 1, FLinearColor::White, BLEND_Additive);
+		// Generous hitboxes around the native label bounds.
+		const struct { FName Id; FBox2D B; } Items[] = {
+			{ "Play", Rect(200, 225, 470, 328) }, { "Options", Rect(190, 385, 480, 488) }, { "Quit", Rect(190, 518, 490, 636) } };
+		for (const auto& It : Items)
+		{
+			AddHitBox(It.B.Min, It.B.GetSize(), It.Id, true);
+			if (Hover == It.Id) // single restrained cue: small red mark left of the label
+				DrawRect(FLinearColor(0.6f, 0.06f, 0.05f, 0.95f), It.B.Min.X + 22.f * S, It.B.GetCenter().Y - 4.f * S, 8.f * S, 8.f * S);
+		}
 	}
 	else
 	{
-		DrawText(TEXT("Sterowanie:  WASD  ruch   |   Mysz  rozgladanie"), FLinearColor(0.8f, 0.78f, 0.72f), BX, 240.f * S, GEngine->GetMediumFont(), 2.0f * S);
-		DrawText(TEXT("F  latarka   |   E  uzyj   |   Q  wstrzymaj oddech"), FLinearColor(0.8f, 0.78f, 0.72f), BX, 275.f * S, GEngine->GetMediumFont(), 2.0f * S);
-		Button("ResetSave", TEXT("NOWA GRA (reset)"), BX, 330.f * S, BW, BH, S);
-		Button("Back", TEXT("WROC"), BX, 440.f * S, BW, BH, S);
+		UFont* F = LoadObject<UFont>(nullptr, TEXT("/Game/UI/Art/F_Grenze_Regular_Font.F_Grenze_Regular_Font"));
+		const FLinearColor C(0.78f, 0.76f, 0.71f);
+		DrawText(TEXT("Opcje"), FLinearColor(0.62f, 0.05f, 0.04f), OX + 143.f * S, OY + 96.f * S, F, 2.4f * S);
+		DrawText(TEXT("WASD – ruch    mysz – rozglądanie"), C, OX + 150.f * S, OY + 210.f * S, F, 1.2f * S);
+		DrawText(TEXT("F – latarka    E – użyj    Q – wstrzymaj oddech    Esc – pauza"), C, OX + 150.f * S, OY + 245.f * S, F, 1.2f * S);
+		Button("ResetSave", TEXT("Nowa gra (od pierwszej nocy)"), OX + 150.f * S, OY + 330.f * S, 460.f * S, 50.f * S, S);
+		Button("Back", TEXT("Wróć"), OX + 150.f * S, OY + 410.f * S, 300.f * S, 50.f * S, S);
 	}
-	if (FadeIn < 1.f) DrawRect(FLinearColor(0, 0, 0, 1.f - FadeIn), 0, 0, W, H);
 #if !UE_BUILD_SHIPPING
 	static int32 ShotState = 0;
+	const float Now = GetWorld()->GetTimeSeconds();
+	FString Hov;
+	if (FParse::Value(FCommandLine::Get(), TEXT("UndertowMenuHover="), Hov)) Hover = FName(*Hov);
 	if (FParse::Param(FCommandLine::Get(), TEXT("UndertowMenuShot")))
 	{
-		if (ShotState == 0 && Now - Opened > 6.f) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/UI/MainMenu.png"), true, false); ShotState = 1; }
-		else if (ShotState == 1 && Now - Opened > 8.f) { ShotState = 2; UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false); }
+		if (ShotState == 0 && Now - Opened > 3.f) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/UI/MainMenu_A.png"), true, false); ShotState = 1; }
+		else if (ShotState == 1 && Now - Opened > 9.f) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/UI/MainMenu_B.png"), true, false); ShotState = 3; }
+		else if (ShotState == 3 && Now - Opened > 11.f) { ShotState = 2; UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false); }
 	}
+	FString Click;
+	if (FParse::Value(FCommandLine::Get(), TEXT("UndertowMenuClick="), Click) && Now - Opened > 2.f && ShotState < 9)
+	{ ShotState = 9; UE_LOG(LogTemp, Log, TEXT("Menu: click %s"), *Click); NotifyHitBoxClick(FName(*Click)); }
 #endif
 }
 
 void AUndertowMenuHUD::NotifyHitBoxClick(FName BoxName)
 {
+	UE_LOG(LogTemp, Log, TEXT("Menu: hit %s"), *BoxName.ToString());
 	if (BoxName == "Play")
 	{
 		UGameplayStatics::OpenLevel(this, TEXT("/Game/Maps/L_Undertow_Staging"), true, TEXT("Play"));
