@@ -46,6 +46,12 @@ void AUndertowCharacter::BeginPlay()
 #else
 	bQARun = FParse::Param(FCommandLine::Get(), TEXT("UndertowQA"));
 	bQAInteract = FParse::Param(FCommandLine::Get(), TEXT("UndertowQAInteract"));
+	bQARoute = FParse::Param(FCommandLine::Get(), TEXT("UndertowQARoute"));
+	if (bQARoute)
+	{
+		bQARun = false; // "UndertowQA" prefix also matches this flag
+		UE_LOG(LogTemp, Log, TEXT("QAR: route start loc=%s"), *GetActorLocation().ToString());
+	}
 	if (bQAInteract)
 	{
 		bQARun = false; // FParse::Param("UndertowQA") would also match the longer flag
@@ -112,6 +118,10 @@ void AUndertowCharacter::Tick(float DeltaSeconds)
 	if (bQAInteract)
 	{
 		TickQAInteract(DeltaSeconds);
+	}
+	if (bQARoute)
+	{
+		TickQARoute(DeltaSeconds);
 	}
 
 	if (!IsFlashlightLit())
@@ -337,6 +347,151 @@ void AUndertowCharacter::TickQA(float DeltaSeconds)
 		break;
 	default:
 		break;
+	}
+}
+
+// ---------------- QA-only staging route (-UndertowQARoute) ----------------
+
+namespace UndertowRoute
+{
+	// Kind: 0 = walk, 1 = probe (face Yaw/Pitch, log trace), 2 = screenshot (face, settle, capture)
+	struct FStep { const TCHAR* Name; float X; float Y; int32 Kind; float Yaw; float Pitch; };
+
+	// Stair flights: up flight A runs +X on lane Y=-136, up flight B runs -X on lane Y=+136.
+	static const FStep Steps[] = {
+		{ TEXT("lobby_to_stairs"),      640, -136, 0, 0, 0 },
+		{ TEXT("L1_flightA_mid"),      1170, -136, 0, 0, 0 },
+		{ TEXT("L1_mid_cross"),        1170,  136, 0, 0, 0 },
+		{ TEXT("L1_flightB_landing2"),  645,  136, 0, 0, 0 },
+		{ TEXT("L2_cross"),             645, -136, 0, 0, 0 },
+		{ TEXT("L2_flightA_mid"),      1170, -136, 0, 0, 0 },
+		{ TEXT("L2_mid_cross"),        1170,  136, 0, 0, 0 },
+		{ TEXT("L2_flightB_landing3"),  645,  136, 0, 0, 0 },
+		{ TEXT("hall3_entry"),          480,  130, 0, 0, 0 },
+		{ TEXT("3B_door_out"),          368,  190, 0, 0, 0 },
+		{ TEXT("3B_door_in"),           368,  360, 0, 0, 0 },
+		{ TEXT("3B_wardrobe_approach"), 476,  600, 0, 0, 0 },
+		{ TEXT("probe_UT_Hide_3B"),     476,  600, 1, 90, -5 },
+		{ TEXT("3B_table_approach"),    110,  470, 0, 0, 0 },
+		{ TEXT("probe_UT_Memory_3B"),   110,  470, 1, 90, -30 },
+		{ TEXT("shot_3B_table"),        110,  440, 2, 80, -18 },
+		{ TEXT("3B_exit_clear_leaf"),   368,  470, 0, 0, 0 }, // stay right of the open door leaf (X 312-319, Y 284-394)
+		{ TEXT("3B_exit_in"),           368,  360, 0, 0, 0 },
+		{ TEXT("3B_exit_out"),          368,  190, 0, 0, 0 },
+		{ TEXT("hall3_to_landing3"),    645,  136, 0, 0, 0 },
+		{ TEXT("L3_cross"),             645, -136, 0, 0, 0 },
+		{ TEXT("L3_flightA_mid"),      1170, -136, 0, 0, 0 },
+		{ TEXT("L3_mid_cross"),        1170,  136, 0, 0, 0 },
+		{ TEXT("L3_flightB_landing4"),  645,  136, 0, 0, 0 },
+		{ TEXT("hall4_entry"),          480,  130, 0, 0, 0 },
+		{ TEXT("shot_hall4_corridor"),  420,  130, 2, 180, -3 },
+		{ TEXT("hall4_to_4B"),         -105,  170, 0, 0, 0 },
+		{ TEXT("probe_UT_End_4B"),     -105,  170, 1, 90, -5 },
+		{ TEXT("hall4_back"),           480,  130, 0, 0, 0 },
+		{ TEXT("down_landing4"),        645,  136, 0, 0, 0 },
+		{ TEXT("down_L3_flightB_mid"), 1170,  136, 0, 0, 0 },
+		{ TEXT("down_L3_mid_cross"),   1170, -136, 0, 0, 0 },
+		{ TEXT("down_L3_flightA_land3"), 645, -136, 0, 0, 0 },
+		{ TEXT("down_L3_cross"),        645,  136, 0, 0, 0 },
+		{ TEXT("down_L2_flightB_mid"), 1170,  136, 0, 0, 0 },
+		{ TEXT("down_L2_mid_cross"),   1170, -136, 0, 0, 0 },
+		{ TEXT("down_L2_flightA_land2"), 645, -136, 0, 0, 0 },
+		{ TEXT("down_L2_cross"),        645,  136, 0, 0, 0 },
+		{ TEXT("down_L1_flightB_mid"), 1170,  136, 0, 0, 0 },
+		{ TEXT("down_L1_mid_cross"),   1170, -136, 0, 0, 0 },
+		{ TEXT("down_L1_flightA_lobby"), 645, -136, 0, 0, 0 },
+		{ TEXT("lobby_to_entrance"),    150,    0, 0, 0, 0 },
+		{ TEXT("entrance_out"),        -120,    0, 0, 0, 0 },
+		{ TEXT("van_approach"),        -255,  158, 0, 0, 0 },
+		{ TEXT("probe_UT_Van_Interact"), -255, 158, 1, 180, -10 },
+		{ TEXT("shot_pos_entrance"),    -60,  -60, 0, 0, 0 },
+		{ TEXT("shot_lobby_van"),       -60,  -60, 2, 150, -6 },
+	};
+}
+
+void AUndertowCharacter::QAProbe(const TCHAR* Label) const
+{
+	const FVector Start = Camera->GetComponentLocation();
+	const FVector End = Start + Camera->GetForwardVector() * InteractDistance;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(UndertowQAProbe), false, this);
+	FHitResult Hit;
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params) && Hit.GetActor())
+	{
+		UE_LOG(LogTemp, Log, TEXT("QAR: %s hit=%s dist=%.0f at=%s"), Label,
+			*Hit.GetActor()->GetActorNameOrLabel(), Hit.Distance, *Hit.ImpactPoint.ToString());
+	}
+	else
+	{
+		UE_LOG(LogTemp, Log, TEXT("QAR: %s hit=none within %.0f"), Label, InteractDistance);
+	}
+}
+
+void AUndertowCharacter::TickQARoute(float DeltaSeconds)
+{
+	using namespace UndertowRoute;
+	QARTime += DeltaSeconds;
+	if (QARTime < 2.f && QARIndex == 0 && QARPhase == 0)
+	{
+		return; // settle after load
+	}
+	if (QARIndex >= UE_ARRAY_COUNT(Steps))
+	{
+		UE_LOG(LogTemp, Log, TEXT("QAR: route complete loc=%s"), *GetActorLocation().ToString());
+		bQARoute = false;
+		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+		return;
+	}
+
+	const FStep& S = Steps[QARIndex];
+	AController* C = GetController();
+	auto Next = [this]() { ++QARIndex; QARPhase = 0; QARSegTime = 0.f; };
+
+	if (S.Kind == 0)
+	{
+		QARSegTime += DeltaSeconds;
+		const FVector Loc = GetActorLocation();
+		FVector2D Delta(S.X - Loc.X, S.Y - Loc.Y);
+		if (Delta.Size() < 25.f)
+		{
+			UE_LOG(LogTemp, Log, TEXT("QAR: OK %s loc=%s t=%.1fs"), S.Name, *Loc.ToString(), QARSegTime);
+			Next();
+			return;
+		}
+		if (QARSegTime > 20.f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("QAR: STUCK %s loc=%s target=(%.0f,%.0f)"), S.Name, *Loc.ToString(), S.X, S.Y);
+			bQARoute = false;
+			UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+			return;
+		}
+		Delta.Normalize();
+		if (C) { C->SetControlRotation(FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(Delta.Y, Delta.X)), 0.f)); }
+		AddMovementInput(FVector(Delta.X, Delta.Y, 0.f), 1.f);
+		return;
+	}
+
+	// Probe or shot: face, let the view settle, then act.
+	if (C) { C->SetControlRotation(FRotator(S.Pitch, S.Yaw, 0.f)); }
+	QARSegTime += DeltaSeconds;
+	if (S.Kind == 1 && QARSegTime > 0.5f)
+	{
+		QAProbe(S.Name);
+		UE_LOG(LogTemp, Log, TEXT("QAR: focus at %s = %s"), S.Name, GetFocusedActor() ? *GetFocusedActor()->GetName() : TEXT("none"));
+		Next();
+	}
+	else if (S.Kind == 2)
+	{
+		if (QARPhase == 0 && QARSegTime > 2.5f)
+		{
+			const FString File = FPaths::ProjectSavedDir() / TEXT("Screenshots/Route") / FString(S.Name) + TEXT(".png");
+			FScreenshotRequest::RequestScreenshot(File, false, false);
+			UE_LOG(LogTemp, Log, TEXT("QAR: screenshot %s loc=%s"), *File, *GetActorLocation().ToString());
+			QARPhase = 1;
+		}
+		else if (QARPhase == 1 && QARSegTime > 3.5f)
+		{
+			Next();
+		}
 	}
 }
 

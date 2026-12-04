@@ -117,6 +117,14 @@ private:
 	void TickQAInteract(float DeltaSeconds);
 	void QAFace(float Yaw);
 	bool bQAInteract = false;
+	// QA-only walking route through the staging map (-UndertowQARoute).
+	void TickQARoute(float DeltaSeconds);
+	void QAProbe(const TCHAR* Label) const;
+	bool bQARoute = false;
+	int32 QARIndex = 0;
+	int32 QARPhase = 0;
+	float QARTime = 0.f;
+	float QARSegTime = 0.f;
 	int32 QAIStep = 0;
 	float QAITime = 0.f;
 	int32 QAStep = 0;
