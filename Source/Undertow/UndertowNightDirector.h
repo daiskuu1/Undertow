@@ -36,6 +36,7 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Night")
 	FText GetObjective() const { return Objective; }
+	bool GetWaypoint(FVector& Out) const { Out = Waypoint; return bHasWaypoint; }
 
 	UPROPERTY(BlueprintAssignable, Category = "Night")
 	FOnObjectiveChanged OnObjectiveChanged;
@@ -99,6 +100,16 @@ private:
 	// Each night has its own sequence. A checkpoint stores the next safe beat.
 	int32 Step = 0;
 	FText Objective;
+	FVector Waypoint = FVector::ZeroVector;
+	bool bHasWaypoint = false;
+	FTimerHandle BusIntroTimer;
+	FTimerHandle LiftChaseTimer;
+	// Runtime animation state (members, not function statics: safe across reloads and worlds).
+	struct FSwingPart { TWeakObjectPtr<AActor> Actor; FTransform Closed; };
+	struct FLamp { TWeakObjectPtr<class UPointLightComponent> L; float Base = 0.f; float Seed = 0.f; };
+	struct FTree { TWeakObjectPtr<AActor> A; FRotator Base; float Seed = 0.f; };
+	bool bSwingInit = false; TArray<FSwingPart> SwingParts; FVector SwingHinge = FVector::ZeroVector; float SwingOpen = 0.f;
+	bool bAmbInit = false; TArray<FLamp> AmbLamps; TArray<FTree> AmbTrees; float AmbTime = 0.f;
 	bool bEnded = false;
 	bool bRestarting = false;
 	EUndertowEnding CompletedEnding = EUndertowEnding::None;

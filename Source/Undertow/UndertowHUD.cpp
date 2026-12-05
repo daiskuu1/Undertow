@@ -1,6 +1,7 @@
 #include "UndertowHUD.h"
 #include "UndertowCharacter.h"
 #include "UndertowTenant.h"
+#include "UndertowNightDirector.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -103,6 +104,14 @@ void AUndertowHUD::DrawHUD()
 	UFont* Med = TextFont ? TextFont.Get() : GEngine->GetMediumFont();
 	UFont* Big = Med;
 	UFont* Note = NoteFont ? NoteFont.Get() : Med;
+	// Crisp text: rasterise the font at the real pixel size instead of scaling a small bitmap.
+	const auto Crisp = [this](const FString& Str, const FLinearColor& Color, float X, float Y, UFont* F, float Scale, bool bShadow = true)
+	{
+		const FSlateFontInfo Info(F, FMath::Max(10, FMath::RoundToInt(18.f * Scale)));
+		FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(Str), Info, Color);
+		if (bShadow) { Item.EnableShadow(FLinearColor(0, 0, 0, 0.75f * Color.A), FVector2D(1.5f, 1.5f)); }
+		Canvas->DrawItem(Item);
+	};
 	const AUndertowCharacter* P = Cast<AUndertowCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 
 	// ---- Ending / credits screen ----
@@ -140,11 +149,36 @@ void AUndertowHUD::DrawHUD()
 	}
 
 	// ---- Objective ----
-	const float OA = FadeAlpha(Now - ObjectiveShownAt, 6.f);
+	const float Since = Now - ObjectiveShownAt; const float OA = Since < 1.5f ? 1.f : 0.82f; // always visible, brighter right after a change
 	if (OA > 0.f && !Objective.IsEmpty())
 	{
-		DrawText(Objective.ToString(), FLinearColor(0, 0, 0, 0.6f * OA), 42.f * S, 42.f * S, Med, 1.25f * S);
-		DrawText(Objective.ToString(), FLinearColor(0.88f, 0.85f, 0.78f, OA), 40.f * S, 40.f * S, Med, 1.25f * S);
+		Crisp(Objective.ToString(), FLinearColor(0.92f, 0.89f, 0.82f, OA), 40.f * S, 40.f * S, Med, 1.15f * S);
+	}
+
+	// ---- Waypoint: small, subtle diamond with distance ----
+	if (AUndertowNightDirector* WD = AUndertowNightDirector::Get(this))
+	{
+		FVector Goal;
+		APawn* Me = GetOwningPawn();
+		if (Me && WD->GetWaypoint(Goal))
+		{
+			const float Dist = FVector::Dist(Me->GetActorLocation(), Goal) / 100.f;
+			FVector Screen = Project(Goal + FVector(0, 0, 40));
+			const bool bBehind = Screen.Z <= 0.f;
+			float X = FMath::Clamp(Screen.X, 24.f * S, W - 24.f * S);
+			float Y = FMath::Clamp(Screen.Y, 24.f * S, H - 60.f * S);
+			if (bBehind) { X = W - X; Y = H - 70.f * S; }
+			const float A = Dist < 2.5f ? 0.f : 0.55f;
+			if (A > 0.f)
+			{
+				const float R = 5.f * S;
+				const FLinearColor Ink(0.92f, 0.88f, 0.74f, A);
+				DrawLine(X, Y - R, X + R, Y, Ink, 1.5f); DrawLine(X + R, Y, X, Y + R, Ink, 1.5f);
+				DrawLine(X, Y + R, X - R, Y, Ink, 1.5f); DrawLine(X - R, Y, X, Y - R, Ink, 1.5f);
+				Crisp(FString::Printf(TEXT("%d m"), FMath::RoundToInt(Dist)), FLinearColor(0.85f, 0.82f, 0.74f, A * 0.8f),
+					X - 10.f * S, Y + 8.f * S, Med, 0.7f * S);
+			}
+		}
 	}
 
 	// ---- Night title card ----
@@ -153,7 +187,7 @@ void AUndertowHUD::DrawHUD()
 	{
 		const FString T = FString::Printf(TEXT("Noc %d"), NightShown);
 		float TW, TH; GetTextSize(T, TW, TH, Big, 2.f * S);
-		DrawText(T, FLinearColor(0.8f, 0.77f, 0.7f, NA * 0.8f), (W - TW) * 0.5f, H * 0.3f, Big, 2.f * S);
+		Crisp(T, FLinearColor(0.86f, 0.82f, 0.74f, NA * 0.85f), (W - TW) * 0.5f, H * 0.18f, Big, 2.2f * S);
 	}
 
 	if (P)
@@ -165,8 +199,7 @@ void AUndertowHUD::DrawHUD()
 		{
 			const FString Str = FString::Printf(TEXT("E  %s"), *Prompt.ToString());
 			float TW, TH; GetTextSize(Str, TW, TH, Med, 1.15f * S);
-			DrawText(Str, FLinearColor(0, 0, 0, 0.7f), (W - TW) * 0.5f + 1.5f * S, H * 0.55f + 1.5f * S, Med, 1.15f * S);
-			DrawText(Str, FLinearColor(0.92f, 0.89f, 0.82f, 0.95f), (W - TW) * 0.5f, H * 0.55f, Med, 1.15f * S);
+			Crisp(Str, FLinearColor(0.94f, 0.91f, 0.84f, 0.95f), (W - TW) * 0.5f, H * 0.55f, Med, 1.1f * S);
 		}
 
 		// Battery bar, bottom-left

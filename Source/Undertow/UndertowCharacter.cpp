@@ -1,4 +1,7 @@
 #include "UndertowCharacter.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/PointLight.h"
+#include "EngineUtils.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -7,6 +10,7 @@
 #include "UndertowInteractable.h"
 #include "UndertowAudioDirector.h"
 #include "UndertowHUD.h"
+#include "UndertowViewHand.h"
 #include "UndertowStoryInteract.h"
 #include "Engine/World.h"
 #include "CollisionQueryParams.h"
@@ -14,6 +18,8 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "Kismet/KismetSystemLibrary.h"
+
+namespace UndertowReach { static double ReachStart = -100.0; }
 
 AUndertowCharacter::AUndertowCharacter()
 {
@@ -29,11 +35,17 @@ AUndertowCharacter::AUndertowCharacter()
 
 	Flashlight = CreateDefaultSubobject<USpotLightComponent>(TEXT("Flashlight"));
 	Flashlight->SetupAttachment(Camera);
-	Flashlight->SetRelativeLocation(FVector(10.f, 15.f, -10.f));
-	Flashlight->SetInnerConeAngle(12.f);
-	Flashlight->SetOuterConeAngle(28.f);
-	Flashlight->SetAttenuationRadius(2000.f);
+	Flashlight->SetRelativeLocation(FVector(20.f, 0.f, -6.f));
+	Flashlight->SetIntensityUnits(ELightUnits::Lumens);
+	Flashlight->SetCastShadows(true);
+	Flashlight->bAffectTranslucentLighting = true;
+	Flashlight->SetInnerConeAngle(16.f);
+	Flashlight->SetOuterConeAngle(34.f);
+	Flashlight->SetAttenuationRadius(3500.f);
 	Flashlight->SetVisibility(false);
+
+	ViewHand = CreateDefaultSubobject<UUndertowViewHand>(TEXT("ViewHand"));
+	ViewHand->SetupAttachment(Camera);
 }
 
 void AUndertowCharacter::BeginPlay()
@@ -139,6 +151,40 @@ bool AUndertowCharacter::TryRechargeFlashlight(float ExtraSeconds)
 void AUndertowCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (ViewHand)
+	{
+		// Reach: 0.18 s out toward the target, 0.35 s back.
+		const float T = float(GetWorld()->GetTimeSeconds() - UndertowReach::ReachStart);
+		float A = 0.f;
+		if (T < 0.18f) A = FMath::SmoothStep(0.f, 1.f, T / 0.18f);
+		else if (T < 0.53f) A = 1.f - FMath::SmoothStep(0.f, 1.f, (T - 0.18f) / 0.35f);
+		ViewHand->SetRelativeLocation(FVector(22.f * A, -6.f * A, 14.f * A));
+		ViewHand->SetRelativeRotation(FRotator(18.f * A, 0.f, 0.f));
+	}
+	{
+		// Head-bob: step rhythm while walking, slow breathing drift when idle, small roll into strafes.
+		const float Speed2D = GetVelocity().Size2D();
+		const bool bGrounded = GetCharacterMovement() && GetCharacterMovement()->IsMovingOnGround();
+		const float Walk = bGrounded ? FMath::Clamp(Speed2D / 300.f, 0.f, 1.f) : 0.f;
+		HeadBobBlend = FMath::FInterpTo(HeadBobBlend, Walk, DeltaSeconds, 6.f);
+		HeadBobPhase += DeltaSeconds * (1.1f + 8.2f * HeadBobBlend);
+		const float Up = FMath::Abs(FMath::Sin(HeadBobPhase)) * 2.4f * HeadBobBlend + FMath::Sin(HeadBobPhase * 0.35f) * 0.35f * (1.f - HeadBobBlend);
+		const float Side = FMath::Sin(HeadBobPhase * 0.5f) * 1.3f * HeadBobBlend;
+		const FVector LocalVel = GetActorRotation().UnrotateVector(GetVelocity());
+		const float Roll = FMath::Clamp(LocalVel.Y / 300.f, -1.f, 1.f) * 1.2f + Side * 0.25f;
+		Camera->SetRelativeLocation(FVector(0.f, Side, 64.f + Up));
+		Camera->SetRelativeRotation(FRotator(0.f, 0.f, Roll));
+	}
+	if (ViewHand)
+	{
+		ViewHand->SetRaised(IsFlashlightLit());
+		if (IsFlashlightLit())
+		{
+			// Beam leaves the lens, aimed where the player looks.
+			Flashlight->SetWorldLocation(ViewHand->GetLensTransform().GetLocation());
+			Flashlight->SetWorldRotation(Camera->GetComponentRotation());
+		}
+	}
 
 	UpdateFocus(); // clears focus on look-away, range, blockers or destroyed targets
 
@@ -284,10 +330,43 @@ void AUndertowCharacter::OnInteractPressed()
 	SetFocus(Target);
 	if (!Target)
 	{
+		// Props: light switches (UT_LightSwitch) and drawers (UT_Drawer), found by a short trace.
+		FHitResult Hit;
+		const FVector From = Camera->GetComponentLocation();
+		FCollisionQueryParams Q(TEXT("PropUse"), false, this);
+		if (GetWorld()->LineTraceSingleByChannel(Hit, From, From + Camera->GetForwardVector() * 250.f, ECC_Visibility, Q) && Hit.GetActor())
+		{
+			AActor* Prop = Hit.GetActor();
+			UndertowReach::ReachStart = GetWorld()->GetTimeSeconds();
+			if (Prop->ActorHasTag(TEXT("UT_LightSwitch")))
+			{
+				for (TActorIterator<APointLight> It(GetWorld()); It; ++It)
+				{
+					if (FVector::Dist(It->GetActorLocation(), Prop->GetActorLocation()) < 700.f)
+					{
+						UPointLightComponent* L = It->PointLightComponent;
+						L->SetMobility(EComponentMobility::Movable);
+						L->SetVisibility(!L->IsVisible());
+					}
+				}
+				UE_LOG(LogTemp, Log, TEXT("Interact: light switch %s"), *Prop->GetName());
+				return;
+			}
+			if (Prop->ActorHasTag(TEXT("UT_Drawer")))
+			{
+				static TMap<TWeakObjectPtr<AActor>, FVector> Closed;
+				Prop->GetRootComponent()->SetMobility(EComponentMobility::Movable);
+				if (const FVector* Home = Closed.Find(Prop)) { Prop->SetActorLocation(*Home); Closed.Remove(Prop); }
+				else { Closed.Add(Prop, Prop->GetActorLocation()); Prop->AddActorWorldOffset(-Hit.ImpactNormal.GetSafeNormal2D() * -35.f); }
+				UE_LOG(LogTemp, Log, TEXT("Interact: drawer %s"), *Prop->GetName());
+				return;
+			}
+		}
 		UE_LOG(LogTemp, Log, TEXT("Interact: press, no valid target"));
 		return;
 	}
 	UE_LOG(LogTemp, Log, TEXT("Interact: press -> %s"), *Target->GetName());
+	UndertowReach::ReachStart = GetWorld()->GetTimeSeconds();
 	IUndertowInteractable::Execute_Interact(Target, this);
 }
 

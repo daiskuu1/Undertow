@@ -26,7 +26,7 @@ def place(name, surface, bounds, *, yaw=0, pitch=0, shape="Cube", collision=True
                  (x1 - x0, y1 - y0, z1 - z0), PALETTE[surface], shape,
                  rotation=(0, pitch, yaw), tags=TAGS + tags, collision=collision)
     if any(tag in tags for tag in ("UT_ForestGateLeaf", "UT_PumpDoorLeaf", "UT_ReceiverDoorLeaf",
-                                  "UT_PressureWheel", "UT_BypassWheel")):
+                                  "UT_PressureWheel", "UT_BypassWheel", "UT_LiftCar", "UT_LiftDoorL", "UT_LiftDoorR", "UT_SwingDoor", "UT_Drawer")):
         actor.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
     return actor
 
@@ -53,10 +53,43 @@ def prop(name, key, xyz, yaw=0, size=None):
     return actor
 
 
-def text(name, xyz, copy, yaw, size=17):
-    actor = label(name, xyz, copy, (201, 202, 177), yaw, size)
+SIGN_FONT = None
+SIGN_MATERIAL = None
+
+
+def text(name, xyz, copy, yaw, size=17, color=(236, 232, 214)):
+    """Crisp sign lettering: distance-field font so edges stay sharp up close and far away."""
+    global SIGN_FONT, SIGN_MATERIAL
+    if SIGN_FONT is None:
+        SIGN_FONT = unreal.load_asset("/Engine/EngineFonts/RobotoDistanceField")
+        SIGN_MATERIAL = unreal.load_asset("/Engine/EngineMaterials/DefaultTextMaterialOpaque")
+    actor = label(name, xyz, copy, color, yaw, size)
+    component = actor.text_render
+    if SIGN_FONT:
+        component.set_font(SIGN_FONT)
+    if SIGN_MATERIAL:
+        component.set_text_material(SIGN_MATERIAL)
+    component.set_vertical_alignment(unreal.VerticalTextAligment.EVRTA_TEXT_CENTER)
+    component.set_editor_property("cast_shadow", False)
     actor.set_editor_property("tags", [unreal.Name(TAGS[0])])
     return actor
+
+
+def road_sign(x, y, copy, facing_yaw=0):
+    """Real-world style roadside board: twin galvanised posts, steel frame, dark plate, reflective border."""
+    width = max(150, 26 * len(copy) + 60)
+    half = width / 2
+    for dy in (-half + 18, half - 18):
+        place("Road sign post", "iron", (x - 4, x + 4, y + dy - 4, y + dy + 4, -2, 230))
+        place("Road sign post cap", "dark", (x - 6, x + 6, y + dy - 6, y + dy + 6, 230, 234), collision=False)
+    place("Road sign frame", "iron", (x - 3, x + 3, y - half - 4, y + half + 4, 156, 222), collision=False)
+    place("Road sign plate", "dark", (x + 2, x + 5, y - half, y + half, 160, 218), collision=False)
+    for z0, z1 in ((160, 164), (214, 218)):
+        place("Road sign border", "trim", (x + 5, x + 6, y - half + 4, y + half - 4, z0, z1), collision=False)
+    for dy in (-half + 4, half - 8):
+        place("Road sign border", "trim", (x + 5, x + 6, y + dy, y + dy + 4, 164, 214), collision=False)
+    text(f"Sign {copy}", (x + 7, y, 189), copy, facing_yaw, 30)
+    fixture(f"Sign lamp {copy}", (x + 70, y, 250), (1.0, .9, .78), 260, 260)
 
 
 def mark(name, xyz, yaw=0):
@@ -110,7 +143,7 @@ def shell():
         reposition(f"RoomNumberBacking_{f}", (x, 260.5, z + 171), scale=(35, 3.5, 23))
         reposition(f"RoomNumber_{f}", (x, 258, z + 179), -90)
         SCENE[f"RoomNumber_{f}"].text_render.set_world_size(16)
-    place("Stairwell masonry core", "wall", (727, 1106, -13, 13, -12, 1262))
+    place("Stairwell masonry core", "wall", (727, 1106, -6, 6, -12, 1262))
     for f in range(3):
         z = 320 * f
         hide(SCENE[f"StairwellDivider_{f}"])
@@ -244,9 +277,7 @@ def outside():
 
     for x, y, label_text in ((-1120, 344, "DROGA"), (-3910, 486, "CHATKA"),
                              (-6230, -180, "POMPOWNIA"), (-8195, 297, "FALOCHRON")):
-        place("Road sign post", "iron", (x - 4, x + 4, y - 4, y + 4, -2, 164))
-        place("Road sign face", "trim", (x - 11, x + 11, y - 78, y + 78, 118, 157), collision=False)
-        text(f"Sign {label_text}", (x + 12, y, 147), label_text, 0, 15)
+        road_sign(x, y, label_text)
     for x, y, name in ((-1270, 355, "Drive"), (-2470, 352, "Gate"), (-3660, 372, "Cabin junction"),
                        (-5230, 350, "Far turnout"), (-6080, -145, "Pump turn"),
                        (-7670, 355, "Seawall turn"), (-9350, 240, "Breakwater"),
@@ -353,6 +384,48 @@ def cabin():
     fixture("Cabin table lamp", (-3800, 1570, 234), (1, .76, .50), 1600, 620)
     fixture("Cabin bunk reflected moon", (-3260, 1680, 241), (.45, .60, .82), 470, 560)
     text("Cabin number", (-3740, 1073, 193), "CHATKA", -90)
+
+
+def cabin_details():
+    """Make the forest cabin read as a real house: posts, windows, porch, chimney, a hinged door."""
+    for x in (-4150, -3035):
+        for y in (1076, 1862):
+            place("Cabin corner log post", "trim", (x - 14, x + 14, y - 14, y + 14, -2, 330))
+    place("Cabin sill beam", "trim", (-4155, -3030, 1070, 1082, -4, 14))
+    # Windows: frame, mullions, glass, sill, shutters on front and side walls.
+    for cx, y, face in ((-3950, 1076, -1), (-3240, 1076, -1), (-4150, 1470, 0), (-3035, 1470, 0)):
+        if face:
+            place("Cabin window glass", "water", (cx - 55, cx + 55, y - 3, y + 1, 130, 230), collision=False)
+            place("Cabin window frame top", "trim", (cx - 63, cx + 63, y - 6, y + 2, 228, 238))
+            place("Cabin window sill", "trim", (cx - 70, cx + 70, y - 14, y + 2, 120, 130))
+            place("Cabin window mullion", "trim", (cx - 3, cx + 3, y - 6, y + 2, 130, 228), collision=False)
+            for side in (-1, 1):
+                place("Cabin window frame side", "trim", (cx + side * 59 - 4, cx + side * 59 + 4, y - 6, y + 2, 130, 230))
+                place("Cabin shutter", "trim", (cx + side * 78 - 16, cx + side * 78 + 16, y - 7, y - 3, 132, 228), collision=False)
+            fixture("Cabin window glow", (cx, y + 60, 180), (1, .7, .42), 380, 260)
+        else:
+            sx = cx + (-6 if cx < -3500 else 6)
+            place("Cabin side window glass", "water", (cx - 2, cx + 2, y - 55, y + 55, 130, 230), collision=False)
+            place("Cabin side window frame", "trim", (sx - 4, sx + 4, y - 63, y + 63, 228, 238))
+            place("Cabin side window sill", "trim", (sx - 8, sx + 8, y - 70, y + 70, 120, 130))
+    # Covered porch: deck, steps, posts, railings, roof.
+    place("Cabin porch deck", "wood", (-3760, -3395, 930, 1076, -16, 6))
+    for i in range(3):
+        place("Cabin porch step", "wood", (-3700, -3455, 900 - i * 26, 930 - i * 26, -40 - i * 0, 6 - (i + 1) * 15))
+    for x in (-3752, -3403):
+        place("Cabin porch post", "trim", (x - 8, x + 8, 934, 950, 6, 262))
+        place("Cabin porch rail", "trim", (x - 4, x + 4, 942, 1076, 90, 97), collision=False)
+        place("Cabin porch baluster", "trim", (x - 3, x + 3, 1008, 1014, 6, 90), collision=False)
+    place("Cabin porch roof", "roof", (-3790, -3365, 905, 1092, 262, 272))
+    place("Cabin porch beam", "trim", (-3770, -3385, 934, 948, 248, 262))
+    # Eave fascia and chimney.
+    for y in (840, 2096):
+        place("Cabin eave fascia", "trim", (-4160, -3025, y - 6, y + 6, 398, 418), collision=False)
+    place("Cabin chimney stack", "wall", (-4020, -3940, 1290, 1370, 300, 620))
+    place("Cabin chimney cap", "dark", (-4030, -3930, 1280, 1380, 620, 632))
+    # Hinged front door: leaf hangs from its west edge; tagged for the swing animation.
+    place("Cabin front door", "wood", (-3712, -3452, 1084, 1092, 0, 224), tags=("UT_SwingDoor",))
+    place("Cabin door handle", "brass", (-3482, -3470, 1080, 1084, 98, 104), collision=False, tags=("UT_SwingDoor",))
 
 
 def pumphouse():
@@ -484,6 +557,174 @@ def beacon():
     text("Beacon station sign", (-11060, 350, 187), "STACJA", 0)
 
 
+def elevator():
+    """Service lift on the first street: open cage, sliding doors, deep shaft below."""
+    x, y = -1500, -700          # car centre; road edge is at y=-147
+    place("Lift approach slab", "wall", (x - 160, x + 160, y + 140, -147, -31, -1))
+    place("Lift tower back wall", "wall", (x - 160, x + 160, y - 160, y - 140, -2400, 420))
+    for side in (-1, 1):
+        place("Lift tower side wall", "wall", (x + side * 150 - 10, x + side * 150 + 10, y - 160, y + 140, -2400, 420))
+    place("Lift tower roof", "dark", (x - 170, x + 170, y - 170, y + 150, 420, 445))
+    for side in (-1, 1):
+        place("Lift door frame", "iron", (x + side * 140 - 8, x + side * 140 + 8, y + 128, y + 142, -1, 300))
+    place("Lift door header", "iron", (x - 148, x + 148, y + 128, y + 142, 290, 320))
+    text("Lift sign", (x, y + 146, 345), "WINDA - POZIOM -1", 0, 20)
+    place("Lift call panel", "brass", (x + 160, x + 172, y + 120, y + 145, 120, 160), collision=False)
+    # The car itself (moved by code; tagged).
+    car = ("UT_LiftCar",)
+    place("Lift car floor", "iron", (x - 130, x + 130, y - 130, y + 120, -12, 0), tags=car)
+    place("Lift car roof", "dark", (x - 130, x + 130, y - 130, y + 120, 270, 280), tags=car)
+    place("Lift car back", "dark", (x - 130, x + 130, y - 130, y - 122, 0, 270), tags=car)
+    for side in (-1, 1):
+        place("Lift car side", "dark", (x + side * 126 - 4, x + side * 126 + 4, y - 130, y + 120, 0, 270), tags=car)
+    place("Lift car handrail", "brass", (x - 120, x + 120, y - 118, y - 112, 95, 100), collision=False, tags=car)
+    for side, tag in ((-1, "UT_LiftDoorL"), (1, "UT_LiftDoorR")):
+        place("Lift sliding door", "iron", (x + side * 65 - 64, x + side * 65 + 64, y + 122, y + 128, 0, 285),
+              tags=(tag,))
+    fixture("Lift car light", (x, y - 5, 255), (.85, .9, 1.0), 900, 420)
+    fixture("Lift entrance light", (x, y + 260, 330), (1.0, .72, .45), 1600, 700)
+    mark("UT_LiftInside", (x, y - 30, 96), 90)
+    mark("UT_LiftCall", (x, y + 220, 96), -90)
+    mark("UT_LiftChaseSpawn", (-3200, 120, 0), 0)
+    # Shaft bottom landing where the ride ends.
+    place("Lift shaft bottom", "wall", (x - 160, x + 160, y - 160, y + 600, -2420, -2400))
+    place("Lower tunnel", "wall", (x - 160, x + 160, y + 140, y + 600, -2400, -2120), collision=False)
+    fixture("Lower landing bulb", (x, y + 300, -2180), (1.0, .55, .3), 600, 500)
+
+
+def fix_overlaps():
+    """Separate coplanar faces that z-fight; offsets stay under 1 cm so nothing visibly moves."""
+    nudges = {
+        # stacked floors: drop the lower-priority slab just below the walkable one
+        "Landing_1": (0, 0, -0.6), "Landing_2": (0, 0, -0.6), "Landing_3": (0, 0, -0.6),
+        "Landing_4": (0, 0, -0.6),
+        "ParkingGround": (0, 0, -0.6), "LiftRecess": (0, 0, 0.4),
+        # duplicates sharing one volume
+        "PackedBox_3B": (0.8, 0.8, 0.3),
+        "HallServicePipe_3_488": (0, 0.9, 0.9), "HallServicePipe_4_488": (0, 0.9, 0.9),
+        # tyres flush with van underside
+        "VanTire_-702_72": (0, 0, 0.5), "VanTire_-702_246": (0, 0, 0.5),
+        "VanTire_-425_72": (0, 0, 0.5), "VanTire_-425_246": (0, 0, 0.5),
+        # ceilings flush with floor above / walls
+        "HallCeiling_3": (0, 0, -1.4), "HallCeiling_4": (0, 0, -0.5),
+        "RoomCeiling_3B": (0, 0, -0.5), "RoomCeiling_4B": (0, 0, -0.5), "LobbyCeiling": (0, 0, -0.5),
+    }
+    moved = 0
+    for name, (dx, dy, dz) in nudges.items():
+        actor = SCENE.get(name)
+        if actor:
+            actor.add_actor_world_offset(unreal.Vector(dx, dy, dz), False, False)
+            moved += 1
+    unreal.log(f"UNDERTOW_OVERLAPS_FIXED {moved}/{len(nudges)}")
+
+
+def ambience_tags():
+    """Tag lamps and pines so the game finds them in packaged builds (labels are editor-only)."""
+    lamps = trees = 0
+    for actor in ACTORS.get_all_level_actors():
+        label = actor.get_actor_label()
+        tags = list(actor.get_editor_property("tags"))
+        if "lamp falloff" in label or "Path fill light" in label:
+            tags.append(unreal.Name("UT_FlickerLamp"))
+            actor.point_light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+            lamps += 1
+        elif ("pine" in label.lower() or "conifer" in label.lower()) and isinstance(actor, unreal.StaticMeshActor):
+            tags.append(unreal.Name("UT_SwayTree"))
+            actor.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+            trees += 1
+        else:
+            continue
+        actor.set_editor_property("tags", tags)
+    unreal.log(f"UNDERTOW_AMBIENCE_TAGGED lamps={lamps} trees={trees}")
+
+
+def interactables():
+    """Switch plates by lit rooms and pull-out drawers in the cabin desk area."""
+    for name, xyz in (("Cabin light switch", (-3712, 1110, 130)), ("Lift light switch", (-1340, -560, 130))):
+        x, y, z = xyz
+        place(name, "brass", (x - 4, x + 4, y - 2, y + 2, z - 6, z + 6), tags=("UT_LightSwitch",))
+    for i in range(3):
+        z = 20 + i * 24
+        place("Cabin dresser drawer", "wood", (-4110, -4070, 1630, 1700, z, z + 20), tags=("UT_Drawer",))
+        place("Cabin drawer knob", "brass", (-4070, -4066, 1662, 1668, z + 8, z + 12), collision=False)
+    place("Cabin dresser body", "wood", (-4125, -4072, 1625, 1705, 0, 92))
+
+
+def night_lighting():
+    """Moonlit night: moon, sky fill, fog and locked exposure so corners never go pitch black."""
+    def spawn(cls, name, xyz, rot=(0, 0, 0)):
+        actor = ACTORS.spawn_actor_from_class(cls, unreal.Vector(*xyz), unreal.Rotator(*rot))
+        actor.set_actor_label(name)
+        actor.set_editor_property("tags", [unreal.Name(TAGS[0])])
+        return actor
+
+    moon = spawn(unreal.DirectionalLight, "Moonlight", (0, 0, 3000), (0, -38, 135))
+    light = moon.light_component
+    light.set_intensity(0.35)
+    light.set_light_color(unreal.LinearColor(.62, .72, 1.0, 1))
+    light.set_editor_property("atmosphere_sun_light", True)
+
+    spawn(unreal.SkyAtmosphere, "Night atmosphere", (0, 0, 0))
+    sky = spawn(unreal.SkyLight, "Night sky fill", (0, 0, 2000)).light_component
+    sky.set_editor_property("real_time_capture", True)
+    sky.set_intensity(1.6)
+    sky.set_light_color(unreal.LinearColor(.45, .55, .85, 1))
+
+    fog = spawn(unreal.ExponentialHeightFog, "Night mist", (0, 0, -100)).component
+    fog.set_editor_property("fog_density", 0.012)
+    fog.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(.04, .05, .09, 1))
+
+    volume = spawn(unreal.PostProcessVolume, "Night exposure", (0, 0, 0))
+    volume.set_editor_property("unbound", True)
+    volume.set_actor_enable_collision(False)
+    settings = volume.settings
+    for key, value in {
+        "override_auto_exposure_method": True,
+        "auto_exposure_method": unreal.AutoExposureMethod.AEM_MANUAL,
+        "override_auto_exposure_bias": True, "auto_exposure_bias": 4.0,
+        "override_auto_exposure_apply_physical_camera_exposure": True,
+        "auto_exposure_apply_physical_camera_exposure": False,
+        "override_vignette_intensity": True, "vignette_intensity": 0.45,
+        "override_film_grain_intensity": True, "film_grain_intensity": 0.18,
+    }.items():
+        settings.set_editor_property(key, value)
+    volume.set_editor_property("settings", settings)
+
+    # Interior: the block is lit by bright fluorescents, so it needs far less exposure than moonlit outdoors.
+    inner = spawn(unreal.PostProcessVolume, "Block interior exposure", (485, 0, 640))
+    inner.set_editor_property("unbound", False)
+    inner.set_editor_property("priority", 2.0)
+    inner.set_actor_enable_collision(False)  # exposure only; must never block the tenant's floor traces
+    inner.set_editor_property("blend_radius", 120.0)
+    inner.set_actor_scale3d(unreal.Vector(16.0, 6.4, 13.4))
+    inside = inner.settings
+    for key, value in {
+        "override_auto_exposure_method": True,
+        "auto_exposure_method": unreal.AutoExposureMethod.AEM_MANUAL,
+        "override_auto_exposure_bias": True, "auto_exposure_bias": -4.5,
+        "override_auto_exposure_apply_physical_camera_exposure": True,
+        "auto_exposure_apply_physical_camera_exposure": False,
+    }.items():
+        inside.set_editor_property(key, value)
+    inner.set_editor_property("settings", inside)
+
+    # Stars: tiny emissive points on a high dome, seeded so rebuilds are stable.
+    for index in range(420):
+        yaw = RNG.uniform(0, 2 * math.pi)
+        elev = math.asin(RNG.uniform(0.12, 1.0))
+        r = 60000
+        x, y, z = r * math.cos(elev) * math.cos(yaw), r * math.cos(elev) * math.sin(yaw), r * math.sin(elev)
+        size = RNG.uniform(28, 70)
+        place(f"Star {index}", "amber", (x - size, x + size, y - size, y + size, z - size, z + size),
+              shape="Sphere", collision=False)
+
+    # Fill lights along paths and in corners that were pitch black.
+    for i, xyz in enumerate([(600, 0, 400), (-1500, 0, 300), (-3200, 300, 300), (-4800, -200, 300),
+                             (-6400, 200, 300), (-8000, 0, 300), (-9500, 200, 300), (-11000, 0, 400),
+                             (900, 0, 900), (900, 0, 1400)]):
+        fixture(f"Path fill light {i}", xyz, (.75, .82, 1.0), 900, 1600)
+
+
 def main():
     if not LEVELS.load_level(MAP):
         raise RuntimeError(f"Could not load {MAP}")
@@ -515,8 +756,14 @@ def main():
     outside()
     extra_landmarks()
     cabin()
+    cabin_details()
     pumphouse()
     beacon()
+    elevator()
+    night_lighting()
+    fix_overlaps()
+    ambience_tags()
+    interactables()
     if not LEVELS.save_current_level():
         raise RuntimeError(f"Could not save {MAP}")
     unreal.log("UNDERTOW_EXPANDED_WORLD_READY")

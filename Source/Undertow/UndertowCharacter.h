@@ -90,19 +90,24 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<USpotLightComponent> Flashlight;
 
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<class UUndertowViewHand> ViewHand;
+	float HeadBobPhase = 0.f;
+	float HeadBobBlend = 0.f;
+
 	// Seconds of lit time on a full battery (production default).
 	UPROPERTY(EditAnywhere, Category = "Flashlight", meta = (ClampMin = "1"))
-	float BatteryCapacitySeconds = 90.f;
+	float BatteryCapacitySeconds = 360.f;
 
 	// Below this charge fraction the light dims.
 	UPROPERTY(EditAnywhere, Category = "Flashlight", meta = (ClampMin = "0", ClampMax = "1"))
-	float LowBatteryFraction = 0.25f;
+	float LowBatteryFraction = 0.15f;
 
 	UPROPERTY(EditAnywhere, Category = "Flashlight")
-	float FullIntensity = 5000.f;
+	float FullIntensity = 1800.f;
 
 	UPROPERTY(EditAnywhere, Category = "Flashlight", meta = (ClampMin = "0", ClampMax = "1"))
-	float DimIntensityScale = 0.3f;
+	float DimIntensityScale = 0.45f;
 
 	UPROPERTY(EditAnywhere, Category = "Input")
 	float LookSensitivity = 1.f;

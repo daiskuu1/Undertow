@@ -1,5 +1,9 @@
 #include "UndertowNightDirector.h"
+#include "Internationalization/TextNamespaceUtil.h"
+#include "Internationalization/Text.h"
 #include "UndertowStoryInteract.h"
+#include "UndertowBusIntro.h"
+#include "UndertowLiftChase.h"
 #include "UndertowCharacter.h"
 #include "UndertowAudioDirector.h"
 #include "UndertowTenant.h"
@@ -80,6 +84,25 @@ void AUndertowNightDirector::BeginPlay()
 	bIgnoreCheckpointWrite = bQAStory || FParse::Value(FCommandLine::Get(), TEXT("UndertowNight="), ForcedNight);
 #endif
 	StartNight(bQAStory ? 1 : LoadNight(), bQAStory ? 0 : LoadCheckpointStep());
+	const bool bQAAny = FParse::Param(FCommandLine::Get(), TEXT("UndertowQA"));
+	if (Night == 1 && Step == 0 && !bQAStory && !bQAAny && !bIgnoreCheckpointWrite)
+	{
+		// Fresh start: open with the night bus drive. Wait one tick so the player pawn is possessed.
+		GetWorldTimerManager().SetTimerForNextTick([this]()
+		{
+			AUndertowBusIntro* Bus = AUndertowBusIntro::Begin(this);
+			if (!Bus) return;
+			const FText After = Objective;
+			SetObjective(Bus->GetIntroObjective());
+			TWeakObjectPtr<AUndertowBusIntro> WeakBus = Bus;
+			GetWorldTimerManager().SetTimer(BusIntroTimer, [this, WeakBus, After]()
+			{
+				if (WeakBus.IsValid() && !WeakBus->IsFinished()) return;
+				GetWorldTimerManager().ClearTimer(BusIntroTimer);
+				SetObjective(After);
+			}, 0.25f, true);
+		});
+	}
 }
 
 void AUndertowNightDirector::SpawnTarget(FName Tag, FName Key, const FVector& HalfExtent, const FVector& Offset)
@@ -228,6 +251,24 @@ void AUndertowNightDirector::TickDoors(float DeltaSeconds)
 void AUndertowNightDirector::SetObjective(const FText& Text)
 {
 	Objective = Text;
+	// Waypoint: each objective key points at the marker it asks the player to reach.
+	static const TMap<FString, FName> WaypointTargets = {
+		{TEXT("FindCard"), TEXT("UT_Memory_3B")}, {TEXT("TakeBox"), TEXT("UT_Van_Interact")},
+		{TEXT("TakeRadio"), TEXT("UT_Van_Interact")}, {TEXT("FindCaretaker"), TEXT("UT_Registry")},
+		{TEXT("TakeGateKey"), TEXT("UT_CaretakerKey")}, {TEXT("CloseFirstNight"), TEXT("UT_Van_Interact")},
+		{TEXT("WalkToCabin"), TEXT("UT_CabinReceipt")}, {TEXT("GoToPump"), TEXT("UT_PumpDoor")},
+		{TEXT("OpenValve"), TEXT("UT_PressureValve")}, {TEXT("OpenBypass"), TEXT("UT_PressureBypass")},
+		{TEXT("ReadPumpLog"), TEXT("UT_PumpLog")}, {TEXT("ReturnTo3B"), TEXT("UT_CassetteHidden")},
+		{TEXT("PlayTape"), TEXT("UT_Radio_3B")}, {TEXT("TakeRadioToReceiver"), TEXT("UT_Broadcast")},
+		{TEXT("ChooseWhatRemains"), TEXT("UT_End_4B")}, {TEXT("N1Mailbox"), TEXT("UT_MailboxNote")}, {TEXT("RunToLift"), TEXT("UT_LiftInside")},
+	};
+	bHasWaypoint = false;
+	const TOptional<FString> Key = FTextInspector::GetKey(Text);
+	if (const FName* Tag = Key.IsSet() ? WaypointTargets.Find(Key.GetValue()) : nullptr)
+	{
+		FTransform T;
+		if (MarkerTransform(*Tag, T)) { Waypoint = T.GetLocation(); bHasWaypoint = true; }
+	}
 	UE_LOG(LogTemp, Log, TEXT("Night: objective \"%s\""), *Text.ToString());
 	OnObjectiveChanged.Broadcast(Text);
 }
@@ -357,6 +398,26 @@ void AUndertowNightDirector::HandleInteract(FName Key, AUndertowCharacter* Playe
 			return;
 		}
 		OnStoryText.Broadcast(NAME_None, FText::GetEmpty());
+		if (Night == 1 && Step == 6)
+		{
+			// End of the first street: the Tenant hunts the player to the service lift.
+			AdvanceTo(7, LOCTEXT("RunToLift", "Biegnij do windy! Nie oglądaj się."));
+			if (AUndertowLiftChase* Chase = AUndertowLiftChase::Begin(this, Tenant))
+			{
+				TWeakObjectPtr<AUndertowLiftChase> WeakChase = Chase;
+				GetWorldTimerManager().SetTimer(LiftChaseTimer, [this, WeakChase]()
+				{
+					if (WeakChase.IsValid() && !WeakChase->IsFinished()) return;
+					GetWorldTimerManager().ClearTimer(LiftChaseTimer);
+					const bool bCaught = WeakChase.IsValid() && WeakChase->WasCaught();
+					if (WeakChase.IsValid()) WeakChase->Destroy();
+					if (bCaught) return; // normal catch/death flow already took over
+					StartNight(Night + 1);
+					TeleportPlayerToLobby();
+				}, 0.25f, true);
+				return;
+			}
+		}
 		StartNight(Night + 1);
 		TeleportPlayerToLobby();
 	}
@@ -894,6 +955,82 @@ void AUndertowNightDirector::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	TickDoors(DeltaSeconds);
+	{
+		// Ambience: flickering outdoor lamps and wind-swayed pines.
+		TArray<FLamp>& Lamps = AmbLamps;
+		TArray<FTree>& Trees = AmbTrees;
+		if (!bAmbInit)
+		{
+			bAmbInit = true; Lamps.Reset(); Trees.Reset(); AmbTime = 0.f;
+			for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+			{
+				if (It->ActorHasTag(TEXT("UT_FlickerLamp")))
+				{
+					if (UPointLightComponent* L = It->FindComponentByClass<UPointLightComponent>())
+					{
+						L->SetMobility(EComponentMobility::Movable);
+						Lamps.Add({ L, L->Intensity, FMath::FRand() * 100.f });
+					}
+				}
+				else if (It->ActorHasTag(TEXT("UT_SwayTree")))
+				{
+					Trees.Add({ *It, It->GetActorRotation(), FMath::FRand() * 100.f });
+				}
+			}
+		}
+		AmbTime += DeltaSeconds;
+		for (const FLamp& Lamp : Lamps)
+		{
+			UPointLightComponent* L = Lamp.L.Get(); if (!L) continue;
+			const float Noise = FMath::PerlinNoise1D(AmbTime * 3.f + Lamp.Seed);
+			const bool bDrop = FMath::PerlinNoise1D(AmbTime * 0.7f + Lamp.Seed * 2.f) > 0.42f;
+			L->SetIntensity(Lamp.Base * (bDrop ? 0.15f : 0.9f + 0.1f * Noise));
+		}
+		const float Gust = 0.6f + 0.4f * FMath::Sin(AmbTime * 0.3f);
+		for (const FTree& Tree : Trees)
+		{
+			AActor* A = Tree.A.Get(); if (!A) continue;
+			const float Sway = FMath::Sin(AmbTime * 0.9f + Tree.Seed) * 1.4f * Gust;
+			A->SetActorRotation(Tree.Base + FRotator(Sway * 0.5f, 0.f, Sway));
+		}
+	}
+	{
+		// Swinging house doors (tag UT_SwingDoor): hinge on the leaf's west edge, open as the player nears.
+		TArray<FSwingPart>& Parts = SwingParts;
+		FVector& Hinge = SwingHinge;
+		float& Open = SwingOpen;
+		if (!bSwingInit)
+		{
+			bSwingInit = true; Parts.Reset(); Open = 0.f;
+			float MinX = TNumericLimits<float>::Max(); float SumY = 0.f;
+			for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+			{
+				if (!It->ActorHasTag(TEXT("UT_SwingDoor"))) continue;
+				Parts.Add({ *It, It->GetActorTransform() });
+				FVector O, E; It->GetActorBounds(false, O, E);
+				MinX = FMath::Min(MinX, O.X - E.X); SumY += O.Y;
+			}
+			if (Parts.Num()) Hinge = FVector(MinX, SumY / Parts.Num(), 0.f);
+		}
+		if (Parts.Num())
+		{
+			const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0);
+			const bool bNear = P && FVector::Dist2D(P->GetActorLocation(), Hinge + FVector(130.f, 0.f, 0.f)) < 320.f;
+			const float Goal = bNear ? 1.f : 0.f;
+			if (!FMath::IsNearlyEqual(Open, Goal))
+			{
+				Open = FMath::FInterpTo(Open, Goal, DeltaSeconds, bNear ? 3.f : 1.6f);
+				const FQuat Swing(FVector::UpVector, FMath::DegreesToRadians(95.f * FMath::SmoothStep(0.f, 1.f, Open)));
+				for (const FSwingPart& Part : Parts)
+				{
+					AActor* A = Part.Actor.Get(); if (!A) continue;
+					const FVector Rel = Part.Closed.GetLocation() - FVector(Hinge.X, Hinge.Y, Part.Closed.GetLocation().Z);
+					A->SetActorLocationAndRotation(FVector(Hinge.X, Hinge.Y, Part.Closed.GetLocation().Z) + Swing.RotateVector(Rel),
+						Swing * Part.Closed.GetRotation());
+				}
+			}
+		}
+	}
 	if (!bQAStory) return;
 	AUndertowCharacter* P = Cast<AUndertowCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 	const bool bCatch = QABranch == TEXT("catch");
@@ -916,6 +1053,13 @@ void AUndertowNightDirector::Tick(float DeltaSeconds)
 		if (Night != 2 || (Tenant && Tenant->GetState() == ETenantState::Dormant) || QATime > 60.f) { QAStep = 101; QATime = 0.f; }
 		return;
 	}
+	// Lift ride: wait for the chase sequence to carry the player down into night 2.
+	if (QAStep == 8 && Night == 1)
+	{
+		if (QATime > 45.f) { QAExpect(false, TEXT("lift ride reached night 2")); QATime = 0.f; }
+		return;
+	}
+	if (QAStep == 8 && QATime >= 1.5f) QAExpect(Night == 2 && IsAvailable("forest_gate"), TEXT("lift ride advanced to night 2"));
 	if (QATime < 1.5f) return;
 	QATime = 0.f;
 	switch (QAStep++)
@@ -927,7 +1071,7 @@ void AUndertowNightDirector::Tick(float DeltaSeconds)
 	case 4: QAUse("van"); QAExpect(Night == 1 && IsAvailable("registry"), TEXT("box unloaded and 2A objective unlocked")); break;
 	case 5: QAUse("registry"); break;
 	case 6: QAUse("key"); QAExpect(IsAvailable("van"), TEXT("collected the forest key")); break;
-	case 7: QAUse("van"); QAExpect(Night == 2 && IsAvailable("forest_gate"), TEXT("van advanced to night 2")); break;
+	case 7: QAUse("van"); QAExpect(Night == 1 && Step == 7, TEXT("trunk starts the lift chase")); QATeleport("UT_LiftInside", FVector::ZeroVector); break;
 	case 8: QAUse("forest_gate"); QAExpect(IsAvailable("cabin_log"), TEXT("gate unlocked the woodland route")); break;
 	case 9: QAUse("cabin_log"); break;
 	case 10: QAUse("pump_door"); QAExpect(IsAvailable("valve"), TEXT("cabin register unlocked the pump house")); break;
