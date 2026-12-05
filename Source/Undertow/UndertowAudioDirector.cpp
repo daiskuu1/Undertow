@@ -50,7 +50,8 @@ void AUndertowAudioDirector::PlayAt(USoundBase* Sound, const FVector& Loc, float
 void AUndertowAudioDirector::BeginPlay()
 {
 	Super::BeginPlay();
-	bTitle = GetWorld()->GetMapName().EndsWith(TEXT("L_Title"));
+	const FString Map = GetWorld()->GetMapName();
+	bTitle = Map.EndsWith(TEXT("L_Title")) || Map.EndsWith(TEXT("L_CareHomeTitle"));
 	if (AUndertowNightDirector* N = AUndertowNightDirector::Get(this)) Night = N->GetNight();
 	UE_LOG(LogTemp, Log, TEXT("Audio: night %d"), Night);
 	if (USoundBase* Rain = Load(TEXT("S_Rain_Interior_Loop")))

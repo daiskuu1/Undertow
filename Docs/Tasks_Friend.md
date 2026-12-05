@@ -1,21 +1,32 @@
-# Apartment map to-do
+# Dom opieki „Przystań”
 
-Follow the [setup in the README](../README.md) first. Lock shared files with `git lfs lock <path>` before editing, then unlock them after your push.
+Główna mapa to `/Game/Maps/L_CareHome`. Jeśli pracujesz bezpośrednio w edytorze, uzgodnij zapis mapy z osobą, która uruchamia `Scripts/Editor/build_carehome.py`. Skrypt odbudowuje scenę z zapisanych współrzędnych.
 
-## Get the route working
+## Przejście w edytorze
 
-Use `/Game/Maps/L_Apartment` if you're starting a new level. The staging map is already playable and can stay around for tests.
+1. Uruchom grę przez **GRAJ**. Sprawdź wejście z werandy do korytarza i do pokoju 31 w obu kierunkach. Krawędzie podłogi w progu powinny być na tej samej wysokości.
+2. Podejdź do rekwizytów i sprawdź **E**. Po odłożeniu kartki ruch ma wrócić. Patrząc na rekwizyt przez ścianę, nie powinno być podpowiedzi.
+3. Przejdź do dyżurki, jadalni i dalszego skrzydła z wyłączoną latarką i drugi raz z włączoną. Zapisz miejsca, w których widać pustkę, nakładające się ściany albo w których postać zahacza o framugę.
+4. Sprawdź pauzę, powrót z pauzy i rozglądanie w pełnym ekranie. Po rozpoczęciu rozgrywki porusz myszą od razu, bez przytrzymywania przycisku.
+5. Przy zgłoszeniu podaj pomieszczenie, kierunek patrzenia, wersję commita i ujęcie z gry. Zgłoszenie jest dużo łatwiejsze do powtórzenia z tymi czterema informacjami.
 
-1. Block out the entrance and van, the stairs, 3B and its corridor, and the 4B door upstairs. The other floors can just be landings for now.
-2. Put the Player Start in the lobby facing the stairs. Keep the route to 4B and back outside clear. Leave at least 105 cm between the door frames.
-3. Leave space for a wardrobe in 3B and another near 4B, with room in front to get back out.
-4. Label the table in 3B, the 4B door and light, the back of the van and one spot for a figure in the hall. Use the [staging tags](Staging_Route.md) if you can.
+## Znaczniki w Unreal
 
-Ask someone else to walk lobby → 3B → 4B → lobby in PIE. Leave the map name and anything they got stuck on in your handoff.
+Dodaj każdy znacznik jako `TargetPoint` z odpowiednim polem **Actor Tags**. Ustaw punkt w widocznym miejscu przy rekwizycie, tak żeby można było dosięgnąć go z przejścia.
 
-## Lights and sound
+| Actor Tag | Miejsce lub zastosowanie |
+| --- | --- |
+| `UT_Care_Chart` | Karta dyżuru w dyżurce |
+| `UT_Care_Letter` | Kartka w pokoju 31 |
+| `UT_Care_Tape` | Kaseta na zapleczu jadalni |
+| `UT_Care_Return` | Fotel na końcu trasy |
+| `UT_Care_Quiet` | Opcjonalne miejsce przy świetle, w którym postać się uspokaja |
+| `UT_Care_Cue` | Opcjonalne miejsce na pojedynczy dźwięk z pomieszczenia |
+| `UT_Care_Garden`, `UT_Care_Ledger` | Opcjonalna tabliczka w ogrodzie i księga odwiedzin w holu |
+| `UT_Care_EchoLedger` | Powtórzona księga w głębi budynku |
+| `UT_Care_ChairMorning` | Pozycja i kierunek kamery na wysokości oczu siedzącej postaci |
+| `UT_Care_DayOnly`, `UT_Care_NightOnly` | Rekwizyty i światła, których widoczność zmienia się przy porannym ujęciu |
+| `UT_Care_Repeat`, `UT_Care_Alter` | Opcjonalny rekwizyt, który pojawia się albo znika poza polem widzenia |
+| `UT_Care_Threshold`, `UT_Care_ThresholdExit` | Opcjonalne przejście. Oba punkty na wysokości środka kapsuły gracza. Wejście wskaż w kierunku ruchu. |
 
-1. Let a few cold lights lead you down the hall. Leave a dark patch for the Tenant and keep the stairs readable with the flashlight off. Mark the lights the game can change. 4B has its own light for the last night.
-2. Try one rainy window and a bit of fog first. Walk through it in-game to see if you can still find the doors.
-3. The [sound list](../Audio/Raw/SOURCES.md) covers the recordings we already have. If you add anything, put the source and license next to it in that file.
-4. The lift is locked. The sound of it moving can do most of the work.
+Nowe nagrania dopisz do [listy dźwięków i licencji](../Audio/Raw/SOURCES.md). Przy nowych światłach sprawdź w zwykłym uruchomieniu, czy mapa nie zgłasza potrzeby przebudowy oświetlenia.

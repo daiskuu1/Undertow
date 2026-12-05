@@ -1,6 +1,8 @@
 #include "UndertowViewHand.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/Controller.h"
 #include "Materials/MaterialInterface.h"
@@ -45,18 +47,49 @@ void UUndertowViewHand::OnRegister()
 	if (bBuilt || !GetWorld() || !GetWorld()->IsGameWorld()) return;
 	bBuilt = true;
 
+	Rig = NewObject<USceneComponent>(GetOwner());
+	Rig->SetupAttachment(this);
+	Rig->SetRelativeLocation(LoweredLoc);
+	Rig->SetRelativeRotation(LoweredRot);
+	Rig->RegisterComponent();
+	if (GetWorld()->GetMapName().EndsWith(TEXT("L_CareHome")))
+	{
+		if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr,
+			TEXT("/Game/Player/CareHome/SM_CareViewHand.SM_CareViewHand")))
+		{
+			CareMesh = NewObject<UStaticMeshComponent>(GetOwner());
+			CareMesh->SetStaticMesh(Mesh);
+			CareMesh->SetupAttachment(Rig);
+			CareMesh->SetRelativeScale3D(FVector(0.01f));
+			CareMesh->SetRelativeRotation(FRotator(0.f, 0.f, 180.f));
+			CareMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			CareMesh->SetLightingChannels(false, true, false);
+			CareMesh->SetCastShadow(false);
+			CareMesh->bOnlyOwnerSee = true;
+			CareMesh->SetVisibility(false);
+			CareMesh->RegisterComponent();
+
+			CareFill = NewObject<UPointLightComponent>(GetOwner());
+			CareFill->SetupAttachment(this);
+			CareFill->SetRelativeLocation(FVector(7.f, 18.f, 3.f));
+			CareFill->SetLightingChannels(false, true, false);
+			CareFill->SetIntensityUnits(ELightUnits::Lumens);
+			CareFill->SetIntensity(13.f);
+			CareFill->SetLightColor(FLinearColor(0.83f, 0.88f, 1.f));
+			CareFill->SetAttenuationRadius(69.f);
+			CareFill->SetCastShadows(false);
+			CareFill->SetVisibility(false);
+			CareFill->RegisterComponent();
+		}
+		return;
+	}
+
 	UMaterialInterface* Sleeve = M(TEXT("/Game/Environment/Props/PanelVan/M_Van_Cloth.M_Van_Cloth"));
 	UMaterialInterface* Glove = M(TEXT("/Game/Environment/Props/Campaign/M_Campaign_Leather.M_Campaign_Leather"));
 	UMaterialInterface* Body = M(TEXT("/Game/Environment/Staging/M_DarkSteel.M_DarkSteel"));
 	UMaterialInterface* Grip = M(TEXT("/Game/Environment/Staging/M_BlackRubber.M_BlackRubber"));
 	UMaterialInterface* Bezel = M(TEXT("/Game/Environment/Staging/M_GalvanizedIron.M_GalvanizedIron"));
 	UMaterialInterface* Glow = M(TEXT("/Game/Environment/Staging/M_AmberDiffuser.M_AmberDiffuser"));
-
-	Rig = NewObject<USceneComponent>(GetOwner());
-	Rig->SetupAttachment(this);
-	Rig->SetRelativeLocation(LoweredLoc);
-	Rig->SetRelativeRotation(LoweredRot);
-	Rig->RegisterComponent();
 
 	// Forearm in a jacket sleeve, coming in from the lower right of the screen.
 	Part(TEXT("Cylinder"), FVector(-22, 4, -6), FVector(11, 11, 34), Sleeve, FRotator(-90, 0, 0));
@@ -90,6 +123,10 @@ void UUndertowViewHand::OnRegister()
 
 FTransform UUndertowViewHand::GetLensTransform() const
 {
+	if (CareMesh)
+	{
+		return FTransform(Rig->GetComponentQuat(), Rig->GetComponentTransform().TransformPosition(FVector(15.f, 0.f, 0.f)));
+	}
 	return Torch ? FTransform(Torch->GetComponentRotation(), Torch->GetComponentLocation() + Torch->GetForwardVector() * 20.f)
 		: GetComponentTransform();
 }
@@ -100,6 +137,12 @@ void UUndertowViewHand::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	if (!Rig) return;
 
 	Raise = FMath::FInterpTo(Raise, bRaised ? 1.f : 0.f, DeltaTime, 7.f);
+	if (CareMesh)
+	{
+		const bool bCareMeshVisible = Raise > 0.19f;
+		CareMesh->SetVisibility(bCareMeshVisible);
+		CareFill->SetVisibility(bCareMeshVisible);
+	}
 	if (Lens) Lens->SetVisibility(bRaised && Raise > 0.6f);
 
 	// Lag behind fast mouse turns, then settle (weight of the arm).
@@ -116,6 +159,7 @@ void UUndertowViewHand::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	BobTime += DeltaTime * (1.2f + 7.5f * Walk);
 	const FVector Bob(0.f, FMath::Sin(BobTime) * (0.25f + 1.1f * Walk), FMath::Abs(FMath::Cos(BobTime)) * (0.2f + 1.0f * Walk));
 
-	Rig->SetRelativeLocation(FMath::Lerp(LoweredLoc, RaisedLoc, Raise) + Bob + FVector(0.f, Sway.X, Sway.Y));
+	const FVector CareGrip(27.f, 14.f, -10.5f);
+	Rig->SetRelativeLocation(FMath::Lerp(LoweredLoc, CareMesh ? CareGrip : RaisedLoc, Raise) + Bob + FVector(0.f, Sway.X, Sway.Y));
 	Rig->SetRelativeRotation(FMath::Lerp(LoweredRot, RaisedRot, Raise) + FRotator(Sway.Y * 1.5f, Sway.X * 1.5f, Sway.X));
 }

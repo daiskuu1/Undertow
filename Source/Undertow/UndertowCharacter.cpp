@@ -1,4 +1,5 @@
 #include "UndertowCharacter.h"
+#include "UndertowCareHome.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/PointLight.h"
 #include "EngineUtils.h"
@@ -54,6 +55,17 @@ void AUndertowCharacter::BeginPlay()
 	DefaultCapacitySeconds = BatteryCapacitySeconds;
 	BatteryRemainingSeconds = BatteryCapacitySeconds;
 	Flashlight->SetIntensity(FullIntensity);
+	bCareHome = GetWorld()->GetMapName().EndsWith(TEXT("L_CareHome"));
+	if (bCareHome)
+	{
+		FullIntensity = 88.f;
+		Flashlight->SetInnerConeAngle(9.f);
+		Flashlight->SetOuterConeAngle(25.f);
+		Flashlight->SetSourceRadius(3.f);
+		Flashlight->SetAttenuationRadius(1350.f);
+		CareCameraOffset = -39.f;
+		SetCarePace(1.f);
+	}
 	SetFlashlightState(EFlashlightState::Off);
 
 #if UE_BUILD_SHIPPING
@@ -93,17 +105,31 @@ void AUndertowCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	PlayerInputComponent->BindAction("Pause", IE_Pressed, this, &AUndertowCharacter::OnPausePressed).bExecuteWhenPaused = true;
 	PlayerInputComponent->BindAction("ReadObjective", IE_Pressed, this, &AUndertowCharacter::OnReadObjectivePressed);
 	PlayerInputComponent->BindAction("HoldBreath", IE_Pressed, this, &AUndertowCharacter::BreathPressed);
-	PlayerInputComponent->BindAction("HoldBreath", IE_Released, this, &AUndertowCharacter::BreathReleased);
+	PlayerInputComponent->BindAction("HoldBreath", IE_Released, this, &AUndertowCharacter::BreathReleased).bExecuteWhenPaused = true;
+	PlayerInputComponent->BindAction("Hurry", IE_Pressed, this, &AUndertowCharacter::StartHurry);
+	PlayerInputComponent->BindAction("Hurry", IE_Released, this, &AUndertowCharacter::StopHurry).bExecuteWhenPaused = true;
+}
+
+void AUndertowCharacter::SetCarePace(float Pace)
+{
+	GetCharacterMovement()->MaxWalkSpeed = Pace * (IsCareHurrying() ? 320.f : 175.f);
+}
+
+bool AUndertowCharacter::CareMovementLocked() const
+{
+	if (!bCareHome) return false;
+	const AUndertowCareHome* Care = AUndertowCareHome::Get(this);
+	return Care && (Care->AtOpening() || Care->HasNote() || Care->IsEnding());
 }
 
 void AUndertowCharacter::MoveForward(float Value)
 {
-	if (Value != 0.f) AddMovementInput(GetActorForwardVector(), Value);
+	if (Value != 0.f && !CareMovementLocked()) AddMovementInput(GetActorForwardVector(), Value);
 }
 
 void AUndertowCharacter::MoveRight(float Value)
 {
-	if (Value != 0.f) AddMovementInput(GetActorRightVector(), Value);
+	if (Value != 0.f && !CareMovementLocked()) AddMovementInput(GetActorRightVector(), Value);
 }
 
 void AUndertowCharacter::Turn(float Value)   { AddControllerYawInput(Value * LookSensitivity); }
@@ -111,6 +137,11 @@ void AUndertowCharacter::LookUp(float Value) { AddControllerPitchInput(Value * L
 
 void AUndertowCharacter::ToggleFlashlight()
 {
+	if (bCareHome)
+	{
+		if (!CareMovementLocked()) SetFlashlightState(IsFlashlightLit() ? EFlashlightState::Off : EFlashlightState::On);
+		return;
+	}
 	if (FlashlightState == EFlashlightState::Dead)
 	{
 		UE_LOG(LogTemp, Log, TEXT("Flashlight: toggle rejected, battery empty"));
@@ -172,7 +203,7 @@ void AUndertowCharacter::Tick(float DeltaSeconds)
 		const float Side = FMath::Sin(HeadBobPhase * 0.5f) * 1.3f * HeadBobBlend;
 		const FVector LocalVel = GetActorRotation().UnrotateVector(GetVelocity());
 		const float Roll = FMath::Clamp(LocalVel.Y / 300.f, -1.f, 1.f) * 1.2f + Side * 0.25f;
-		Camera->SetRelativeLocation(FVector(0.f, Side, 64.f + Up));
+		Camera->SetRelativeLocation(FVector(0.f, Side, 64.f + Up + CareCameraOffset));
 		Camera->SetRelativeRotation(FRotator(0.f, 0.f, Roll));
 	}
 	if (ViewHand)
@@ -181,12 +212,43 @@ void AUndertowCharacter::Tick(float DeltaSeconds)
 		if (IsFlashlightLit())
 		{
 			// Beam leaves the lens, aimed where the player looks.
-			Flashlight->SetWorldLocation(ViewHand->GetLensTransform().GetLocation());
+			FVector Source = ViewHand->GetLensTransform().GetLocation();
+			if (bCareHome)
+			{
+				const FVector Eye = Camera->GetComponentLocation();
+				FHitResult Hit;
+				FCollisionQueryParams Query(SCENE_QUERY_STAT(CareFlashlight), false, this);
+				if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Source, ECC_Visibility, Query))
+				{
+					Source = Eye;
+				}
+			}
+			Flashlight->SetWorldLocation(Source);
 			Flashlight->SetWorldRotation(Camera->GetComponentRotation());
 		}
 	}
 
 	UpdateFocus(); // clears focus on look-away, range, blockers or destroyed targets
+
+	if (bCareHome)
+	{
+		Breath = IsCareHoldingBreath() ? FMath::Max(0.f, Breath - DeltaSeconds / 7.5f)
+			: FMath::Min(1.f, Breath + DeltaSeconds / 5.f);
+		if (Breath <= 0.f) bCareBreathSpent = true;
+		if (GetCharacterMovement()->IsMovingOnGround())
+		{
+			StepDistance += GetVelocity().Size2D() * DeltaSeconds;
+			if (StepDistance >= (bHurrying ? 123.f : 104.f))
+			{
+				StepDistance = 0.f;
+				if (AUndertowCareHome* Care = AUndertowCareHome::Get(this))
+				{
+					Care->PlayerStep(GetActorLocation() - FVector(0, 0, 72.f), bHurrying);
+				}
+			}
+		}
+		return;
+	}
 
 	// Breath meter: drains 1/6 s while held in hiding, refills in ~4 s otherwise.
 	Breath = IsHoldingBreath() ? FMath::Max(0.f, Breath - DeltaSeconds / 10.f) : FMath::Min(1.f, Breath + DeltaSeconds / 4.f);
@@ -325,6 +387,18 @@ FText AUndertowCharacter::GetFocusPrompt() const
 
 void AUndertowCharacter::OnInteractPressed()
 {
+	if (bCareHome)
+	{
+		if (AUndertowCareHome* Care = AUndertowCareHome::Get(this))
+		{
+			if (Care->HasNote())
+			{
+				Care->CloseNote();
+				return;
+			}
+			if (Care->AtOpening() || Care->IsEnding()) return;
+		}
+	}
 	// Re-trace at press time so stale focus can never fire through a wall or out of range.
 	AActor* Target = TraceForInteractable();
 	SetFocus(Target);

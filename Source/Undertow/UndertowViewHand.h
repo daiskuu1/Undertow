@@ -6,6 +6,7 @@
 
 class UStaticMeshComponent;
 class UMaterialInterface;
+class UPointLightComponent;
 
 // First-person right arm holding the flashlight. Built from shaped parts at runtime,
 // attached to the camera. Raises when the light is on, lowers when off, and sways/bobs.
@@ -30,6 +31,8 @@ private:
 	UPROPERTY() TObjectPtr<USceneComponent> Rig;
 	UPROPERTY() TObjectPtr<USceneComponent> Torch;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Lens;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> CareMesh;
+	UPROPERTY() TObjectPtr<UPointLightComponent> CareFill;
 	bool bBuilt = false;
 	bool bRaised = false;
 	float Raise = 0.f;

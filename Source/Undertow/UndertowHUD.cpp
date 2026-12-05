@@ -1,14 +1,20 @@
 #include "UndertowHUD.h"
 #include "UndertowCharacter.h"
+#include "UndertowCareHome.h"
 #include "UndertowTenant.h"
 #include "UndertowNightDirector.h"
+#include "Application/SlateApplicationBase.h"
 #include "CanvasItem.h"
+#include "Fonts/FontMeasure.h"
+#include "Rendering/SlateRenderer.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "Engine/Texture2D.h"
 #include "Engine/GameViewportClient.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "UnrealClient.h"
 
 static float FadeAlpha(float Age, float Hold) { return Age < Hold ? FMath::Clamp(Age / 0.4f, 0.f, 1.f) : FMath::Clamp(1.f - (Age - Hold) / 1.5f, 0.f, 1.f); }
 
@@ -17,6 +23,10 @@ void AUndertowHUD::BeginPlay()
 	Super::BeginPlay();
 	TextFont = LoadObject<UFont>(nullptr, TEXT("/Game/UI/Art/F_Grenze_Regular_Font.F_Grenze_Regular_Font"));
 	NoteFont = LoadObject<UFont>(nullptr, TEXT("/Game/UI/Art/F_Grenze_Italic_Font.F_Grenze_Italic_Font"));
+	if (GetWorld()->GetMapName().EndsWith(TEXT("L_CareHome")))
+	{
+		CareGlyphs = LoadObject<UTexture2D>(nullptr, TEXT("/Game/CareHome/UI/T_CareGlyphs.T_CareGlyphs"));
+	}
 	SetMenuInput(false);
 	TryBind();
 }
@@ -67,13 +77,43 @@ void AUndertowHUD::SetMenuInput(bool bMenu)
 	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
 	{
 		Viewport->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently_IncludingInitialMouseDown);
-		Viewport->SetMouseLockMode(EMouseLockMode::LockOnCapture);
+		Viewport->SetMouseLockMode(EMouseLockMode::LockAlways);
 		Viewport->SetHideCursorDuringCapture(true);
 	}
 }
 
+void AUndertowHUD::RestoreGameplayCapture()
+{
+	const APlayerController* PC = GetOwningPlayerController();
+	const UGameViewportClient* GameViewport = GetWorld()->GetGameViewport();
+	const FViewport* Viewport = GameViewport ? GameViewport->Viewport : nullptr;
+	if (!Viewport || !PC || PC->bShowMouseCursor)
+	{
+		bGameViewportFocused = false;
+		bGameViewportCaptured = false;
+		return;
+	}
+	const bool bFocused = Viewport->HasFocus();
+	const bool bCaptured = Viewport->HasMouseCapture();
+	if (bFocused && !bCaptured && (!bGameViewportFocused || bGameViewportCaptured))
+	{
+		SetMenuInput(false);
+	}
+	bGameViewportFocused = bFocused;
+	bGameViewportCaptured = bCaptured;
+}
+
 void AUndertowHUD::TogglePause()
 {
+	if (AUndertowCareHome* Care = AUndertowCareHome::Get(this))
+	{
+		if (Care->IsEnding()) return;
+		if (Care->HasNote())
+		{
+			Care->CloseNote();
+			return;
+		}
+	}
 	if (const AUndertowNightDirector* Director = AUndertowNightDirector::Get(this);
 		EndingAt >= 0.f || (Director && Director->IsEndingSequence()))
 	{
@@ -97,8 +137,14 @@ void AUndertowHUD::Button(FName Id, const FString& Label, float X, float Y, floa
 void AUndertowHUD::DrawHUD()
 {
 	Super::DrawHUD();
-	TryBind();
+	RestoreGameplayCapture();
 	if (!Canvas) return;
+	if (const AUndertowCareHome* Care = AUndertowCareHome::Get(this))
+	{
+		DrawCareHome(*Care);
+		return;
+	}
+	TryBind();
 	const float Now = GetWorld()->GetRealTimeSeconds() > 0 ? GetWorld()->GetTimeSeconds() : 0.f;
 	const float W = Canvas->ClipX, H = Canvas->ClipY, S = H / 720.f;
 	UFont* Med = TextFont ? TextFont.Get() : GEngine->GetMediumFont();
@@ -294,17 +340,155 @@ void AUndertowHUD::DrawHUD()
 	}
 }
 
+void AUndertowHUD::DrawCareHome(const AUndertowCareHome& Care)
+{
+	const float Width = Canvas->ClipX;
+	const float Height = Canvas->ClipY;
+	const float Scale = FMath::Min(Width / 1280.f, Height / 720.f);
+	const float Mid = Width * 0.5f;
+	UFont* Regular = TextFont ? TextFont.Get() : GEngine->GetLargeFont();
+	UFont* Italic = NoteFont ? NoteFont.Get() : Regular;
+	const FLinearColor Ink(0.90f, 0.86f, 0.78f);
+	const FLinearColor Muted(0.67f, 0.65f, 0.60f);
+	const auto Text = [&](const FText& Value, float X, float Y, float Size, const FLinearColor& Color, bool bCenter, UFont* Font)
+	{
+		FCanvasTextItem Item(FVector2D(X, Y), Value,
+			FSlateFontInfo(Font, FMath::Max(12, FMath::RoundToInt(Size * Scale))), Color);
+		Item.bCentreX = bCenter;
+		Item.EnableShadow(FLinearColor(0, 0, 0, 0.74f), FVector2D(1.f, 1.f));
+		Canvas->DrawItem(Item);
+	};
+	const auto Action = [&](FName Id, const TCHAR* Label, float X, float Y, bool bCenter = false)
+	{
+		const float W = 235.f * Scale;
+		Text(FText::FromString(Label), X, Y, 25.f,
+			Hover == Id ? FLinearColor(0.96f, 0.71f, 0.53f) : Ink, bCenter, Regular);
+		AddHitBox(FVector2D(bCenter ? X - W * 0.5f : X - 8.f * Scale, Y - 7.f * Scale),
+			FVector2D(W, 44.f * Scale), Id, true);
+	};
+
+	const float Blackout = Care.GetBlackout();
+	if (Blackout > 0.f) DrawRect(FLinearColor(0, 0, 0, Blackout), 0.f, 0.f, Width, Height);
+	if (Care.InCredits())
+	{
+		if (!bCareCreditsInput)
+		{
+			bCareCreditsInput = true;
+			SetMenuInput(true);
+		}
+		Text(NSLOCTEXT("CareHome", "Title", "UNDERTOW"), Mid, Height * 0.30f, 52.f,
+			FLinearColor(0.78f, 0.20f, 0.16f), true, Regular);
+		Text(NSLOCTEXT("CareHome", "Credits", "Stworzone przez Jakuba oraz Juliana"),
+			Mid, Height * 0.51f, 27.f, Ink, true, Regular);
+		Action("Menu", TEXT("Wróć do menu"), Mid, Height * 0.75f, true);
+		return;
+	}
+
+	if (Care.IsEnding())
+	{
+		Text(Care.GetMorningLine(), Mid, Height * 0.85f, 26.f, Ink, true, Regular);
+		return;
+	}
+
+	if (bPaused)
+	{
+		DrawRect(FLinearColor(0.018f, 0.019f, 0.021f, 0.92f), 0, 0, Width, Height);
+		const float X = Mid - 210.f * Scale;
+		Text(NSLOCTEXT("CareHome", "Pause", "Pauza"), X, Height * 0.26f, 45.f, Ink, false, Regular);
+		Action("Resume", TEXT("Wznów"), X, Height * 0.42f);
+		Action("Restart", TEXT("Zacznij od początku"), X, Height * 0.50f);
+		Action("Menu", TEXT("Wróć do menu"), X, Height * 0.58f);
+		return;
+	}
+
+	if (Care.AtOpening()) return;
+	if (Care.HasNote())
+	{
+		const float NoteWidth = 666.f * Scale;
+		const float Padding = 36.f * Scale;
+		const float LineHeight = 30.f * Scale;
+		const FSlateFontInfo BodyFont(Italic, FMath::Max(12, FMath::RoundToInt(24.f * Scale)));
+		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplicationBase::Get().GetRenderer()->GetFontMeasureService();
+		TArray<FString> Paragraphs;
+		Care.GetNoteBody().ToString().ParseIntoArrayLines(Paragraphs, false);
+		TArray<FString> Lines;
+		for (const FString& Paragraph : Paragraphs)
+		{
+			TArray<FString> Words;
+			Paragraph.ParseIntoArrayWS(Words);
+			FString Line;
+			for (const FString& Word : Words)
+			{
+				const FString Joined = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+				if (!Line.IsEmpty() && Measure->Measure(FStringView(Joined), BodyFont).X > NoteWidth - 2.f * Padding)
+				{
+					Lines.Add(Line);
+					Line = Word;
+				}
+				else
+				{
+					Line = Joined;
+				}
+			}
+			Lines.Add(Line);
+		}
+		const float NoteHeight = 170.f * Scale + Lines.Num() * LineHeight;
+		const float X = (Width - NoteWidth) * 0.5f;
+		const float Y = (Height - NoteHeight) * 0.5f;
+		DrawRect(FLinearColor(0, 0, 0, 0.42f), 0, 0, Width, Height);
+		DrawRect(FLinearColor(0, 0, 0, 0.38f), X + 4.f * Scale, Y + 6.f * Scale, NoteWidth, NoteHeight);
+		DrawRect(FLinearColor(0.031f, 0.027f, 0.022f, 0.98f), X, Y, NoteWidth, NoteHeight);
+		DrawRect(FLinearColor(0.23f, 0.19f, 0.14f, 0.8f), X + Padding, Y + 74.f * Scale, NoteWidth - 2.f * Padding, FMath::Max(1.f, Scale));
+		Text(Care.GetNoteTitle(), X + Padding, Y + 22.f * Scale, 30.f, Ink, false, Regular);
+		for (int32 Index = 0; Index < Lines.Num(); ++Index)
+		{
+			Text(FText::FromString(Lines[Index]), X + Padding, Y + 96.f * Scale + Index * LineHeight, 24.f, Ink, false, Italic);
+		}
+		Text(NSLOCTEXT("CareHome", "Close", "E   Odłóż"), X + Padding, Y + NoteHeight - 45.f * Scale, 21.f, Muted, false, Regular);
+		return;
+	}
+
+	const float Glyph = Care.GetGlyphStrength();
+	if (CareGlyphs && Glyph > 0.f)
+	{
+		const float Size = 34.f * Scale;
+		const float Color = 0.61f * Glyph;
+		DrawTexture(CareGlyphs, Width * 0.86f, Height * 0.31f, Size, Size, 0.375f, 0.25f, 0.125f, 0.25f,
+			FLinearColor(0.69f, 0.60f, 0.54f, Color), BLEND_Translucent);
+	}
+
+	const AUndertowCharacter* Player = Cast<AUndertowCharacter>(GetOwningPawn());
+	const FText Prompt = Player ? Player->GetFocusPrompt() : FText::GetEmpty();
+	const float CenterY = Height * 0.5f;
+	const float Radius = FMath::Max(3.f, 3.8f * Scale);
+	const FLinearColor Reticle(0.95f, 0.91f, 0.86f, Prompt.IsEmpty() ? 0.44f : 0.84f);
+	for (int32 Segment = 0; Segment < 20; ++Segment)
+	{
+		const float A = Segment * UE_TWO_PI / 20.f;
+		const float B = (Segment + 1) * UE_TWO_PI / 20.f;
+		DrawLine(Mid + FMath::Cos(A) * Radius, CenterY + FMath::Sin(A) * Radius,
+			Mid + FMath::Cos(B) * Radius, CenterY + FMath::Sin(B) * Radius, Reticle, FMath::Max(1.f, Scale));
+	}
+	if (!Prompt.IsEmpty())
+	{
+		const FText Label = FText::Format(NSLOCTEXT("CareHome", "UsePrompt", "E   {0}"), Prompt);
+		Text(Label, Mid, CenterY + 24.f * Scale, 23.f, Ink, true, Regular);
+	}
+}
+
 void AUndertowHUD::NotifyHitBoxClick(FName Box)
 {
 	if (Box == "Resume") TogglePause();
 	else if (Box == "Restart")
 	{
 		TogglePause();
-		if (AUndertowNightDirector* N = AUndertowNightDirector::Get(this)) N->RestartNight();
+		if (AUndertowCareHome::Get(this)) AUndertowCareHome::Open(this);
+		else if (AUndertowNightDirector* N = AUndertowNightDirector::Get(this)) N->RestartNight();
 	}
 	else if (Box == "Menu")
 	{
 		UGameplayStatics::SetGamePaused(this, false);
-		UGameplayStatics::OpenLevel(this, TEXT("/Game/Maps/L_Title"));
+		UGameplayStatics::OpenLevel(this, AUndertowCareHome::Get(this)
+			? FName(TEXT("/Game/Maps/L_CareHomeTitle")) : FName(TEXT("/Game/Maps/L_Title")));
 	}
 }

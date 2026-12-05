@@ -1,25 +1,35 @@
 # UNDERTOW
 
-Robimy horror na game jam. Masz trzy noce na opróżnienie mieszkania po babci. Ślady z 3B wychodzą na leśną drogę, do pompowni i na falochron.
+Budzisz się w domu opieki nad morzem. Na dyżurce nikogo nie ma, ale za ścianą słychać kroki. W pokoju 31 czeka kartka napisana do ciebie.
 
 ## Jak zagrać
 
-W paczce na Windows odpal **Undertow.exe** i kliknij **GRAJ**.
+Na Windows uruchom **Undertow.exe** i kliknij **GRAJ**.
 
-**WASD** – ruch · **mysz** – rozglądanie · **F** – latarka · **E** – użyj · **Q** – wstrzymaj oddech w szafie · **Tab** – pokaż cel · **Esc** – pauza
+**WASD** – ruch · **mysz** – rozglądanie · **Shift** – przyspiesz · **F** – latarka · **E** – użyj lub odłóż · **Q** – wstrzymaj oddech · **Esc** – pauza
 
-Gra zapisuje postęp na początku każdej nocy i po zebraniu raportu z pompowni. Jeśli chcesz zacząć od nowa, w menu wejdź w **OPCJE → Nowa gra (od pierwszej nocy)**.
+W pauzie możesz wrócić do gry albo zacząć od początku.
 
 ## Jak odpalić projekt
 
 1. Sklonuj repo po przyjęciu zaproszenia. W folderze projektu odpal `git lfs install` i `git lfs pull`.
 2. Otwórz `Undertow.uproject` w Unreal Engine 5.8. Do kompilacji potrzebujesz Visual Studio Build Tools 2022 z C++, Windows SDK i .NET Framework 4.8 SDK.
-3. Otwórz `/Game/Maps/L_Title` i wciśnij Play, żeby zobaczyć menu. `/Game/Maps/L_Undertow_Staging` uruchamia grę od razu. Małe mapy testowe są w `/Game/QA`.
+3. Otwórz `/Game/Maps/L_CareHomeTitle` i wciśnij Play, żeby zobaczyć menu. `/Game/Maps/L_CareHome` odpala rozgrywkę od razu.
 
-Skrypt do paczki Windows jest w [Scripts/Build-Windows.ps1](Scripts/Build-Windows.ps1). Podaj folder swojego Unreal Engine w parametrze `-EnginePath`.
+Skrypt [Build-Windows.ps1](Scripts/Build-Windows.ps1) pakuje grę na Windows. Podaj folder swojego Unreal Engine w parametrze `-EnginePath`.
 
 ## Praca nad grą
 
-- [Mapa i zadania](Docs/Tasks_Friend.md) · [znaczniki w Unreal](Docs/Staging_Route.md) · [historia i zakończenia](Docs/Story.md).
-- [Dźwięki i licencje](Audio/Raw/SOURCES.md) · [tekstury](Blender/Building/Textures/SOURCES.md) · [modele i skrypty Blendera](Blender).
-- Zrób pull przed pracą. Przed zmianą wspólnej mapy albo modelu zablokuj plik przez `git lfs lock`. Po pushu zdejmij blokadę. Cache i paczki zostają lokalnie.
+- [Mapa, testy i znaczniki](Docs/Tasks_Friend.md) · [Kierunek domu opieki](Docs/DESIGN_CareHome.md).
+- [Dźwięki](Audio/Raw/SOURCES.md) · [tekstury](Blender/Building/Textures/SOURCES.md) · [modele i skrypty Blendera](Blender).
+- Zrób pull przed pracą. Przed wspólną edycją mapy sprawdź jej blokadę LFS. Cache i paczki zostają lokalnie.
+
+
+## Struktura projektu
+
+- `L_CareHomeTitle` zawiera ujęcie werandy do animowanego menu. Graj otwiera `L_CareHome`.
+- `build_carehome.py` składa mapę i uruchamia `abandon_carehome.py` z nocnymi rekwizytami oraz `build_carehome_west_wing.py` z jadalnią, ogrodem i dalszym skrzydłem.
+- W `Source/Undertow` klasa `UndertowGameMode` uruchamia rozgrywkę. `UndertowCharacter` obsługuje ruch i interakcje, `UndertowCareHome` czyta znaczniki z mapy i prowadzi historię, a `UndertowHUD` wyświetla kartki, napisy i pauzę.
+- `Content/CareHome` zawiera gotowe zasoby Unreal pobierane przez Git LFS. W `Blender`, `Audio/Raw` i `Art` są pliki źródłowe naszych modeli, dźwięków i grafiki. Ponowny import zestawu Poly Haven czyta katalog `UNDERTOW_CARE_ASSET_ROOT` z folderami `models` i `textures`.
+- `Plugins/EngineWire` łączy narzędzia z edytorem Unreal. Rozgrywka w paczce Windows ma własny kod w `Source/Undertow`.
+- [Test-CareHome.ps1](Scripts/QA/Test-CareHome.ps1) sprawdza trasę główną, ogród i podstawowe sterowanie w kompilacji deweloperskiej. Podaj folder Unreal w parametrze `-EnginePath`. Logi trafiają do `Saved/Logs`.

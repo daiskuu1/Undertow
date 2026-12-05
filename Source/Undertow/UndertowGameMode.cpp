@@ -1,5 +1,6 @@
 #include "UndertowGameMode.h"
 #include "UndertowCharacter.h"
+#include "UndertowCareHome.h"
 #include "UndertowNightDirector.h"
 #include "UndertowAudioDirector.h"
 #include "UndertowHUD.h"
@@ -22,6 +23,10 @@ AUndertowGameMode::AUndertowGameMode()
 void AUndertowGameMode::StartPlay()
 {
 	Super::StartPlay();
+	if (GetWorld()->GetMapName().EndsWith(TEXT("L_CareHome")))
+	{
+		GetWorld()->SpawnActor<AUndertowCareHome>();
+	}
 	if (bMenu)
 	{
 		if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
@@ -126,8 +131,12 @@ void AUndertowGameMode::MoveRain(float DeltaSeconds)
 void AUndertowGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
-	bMenu = MapName.EndsWith(TEXT("L_Title"));
+	bMenu = MapName.EndsWith(TEXT("L_Title")) || MapName.EndsWith(TEXT("L_CareHomeTitle"));
 	bCampaign = MapName.EndsWith(TEXT("L_Undertow_Staging"));
-	if (bMenu) HUDClass = AUndertowMenuHUD::StaticClass();
+	if (bMenu)
+	{
+		HUDClass = AUndertowMenuHUD::StaticClass();
+		DefaultPawnClass = nullptr;
+	}
 	UE_LOG(LogTemp, Log, TEXT("GameMode: %s mode"), bMenu ? TEXT("menu") : TEXT("play"));
 }

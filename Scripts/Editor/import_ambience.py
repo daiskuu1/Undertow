@@ -23,6 +23,9 @@ SOUNDS = (
     "S_Grandmother_Voicemail",
     "S_Grandmother_TooLate",
     "S_Grandmother_Broadcast",
+    "S_CareHome_NurseGoodMorning",
+    "S_CareHome_NurseCheck",
+    "S_CareHome_TVBulletin",
 )
 LOOPS = {"S_Rain_Interior_Loop", "S_Heartbeat", "S_Breath"}
 

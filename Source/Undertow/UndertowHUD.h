@@ -6,6 +6,8 @@
 #include "UndertowHUD.generated.h"
 
 class UFont;
+class UTexture2D;
+class AUndertowCareHome;
 
 // In-game HUD: objective, prompt, battery, breath, story panel, night card,
 // ending/credits screen and pause menu.
@@ -32,12 +34,16 @@ private:
 	UFUNCTION() void HandleNight(int32 Night);
 	UFUNCTION() void HandleEnding(EUndertowEnding Ending);
 
+	void DrawCareHome(const AUndertowCareHome& Care);
 	void TryBind();
 	void Button(FName Id, const FString& Label, float X, float Y, float W, float H, float S);
 	void SetMenuInput(bool bMenu);
+	void RestoreGameplayCapture();
 
 	UPROPERTY() TObjectPtr<UFont> TextFont;
 	UPROPERTY() TObjectPtr<UFont> NoteFont;
+	UPROPERTY() TObjectPtr<UTexture2D> CareGlyphs;
+	bool bCareCreditsInput = false;
 
 	FText Objective;
 	FText Story;
@@ -50,5 +56,7 @@ private:
 	EUndertowEnding Ending = EUndertowEnding::None;
 	bool bPaused = false;
 	bool bBound = false;
+	bool bGameViewportFocused = false;
+	bool bGameViewportCaptured = false;
 	FName Hover;
 };

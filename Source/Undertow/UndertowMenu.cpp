@@ -1,8 +1,10 @@
 #include "UndertowMenu.h"
+#include "UndertowCareHome.h"
 #include "Components/StaticMeshComponent.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Canvas.h"
+#include "CanvasItem.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/TargetPoint.h"
@@ -25,6 +27,7 @@ AUndertowMenuScene::AUndertowMenuScene()
 void AUndertowMenuScene::BeginPlay()
 {
 	Super::BeginPlay();
+	bCareHomeBackdrop = GetWorld()->GetMapName().EndsWith(TEXT("L_CareHomeTitle"));
 
 	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	UMaterialInterface* Glow = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Environment/TitleSet/M_Title_firefly.M_Title_firefly"));
@@ -74,14 +77,14 @@ void AUndertowMenuScene::BeginPlay()
 		return;
 	}
 	UCameraComponent* Camera = Cam->GetCameraComponent();
-	Camera->SetFieldOfView(77.f);
+	Camera->SetFieldOfView(bCareHomeBackdrop ? 70.f : 77.f);
 	FPostProcessSettings& Exposure = Camera->PostProcessSettings;
 	Exposure.bOverride_AutoExposureMethod = true;
 	Exposure.AutoExposureMethod = AEM_Manual;
 	Exposure.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
 	Exposure.AutoExposureApplyPhysicalCameraExposure = false;
 	Exposure.bOverride_AutoExposureBias = true;
-	Exposure.AutoExposureBias = -4.25f;
+	Exposure.AutoExposureBias = bCareHomeBackdrop ? -0.75f : -4.25f;
 	Exposure.bOverride_BloomIntensity = true;
 	Exposure.BloomIntensity = 0.22f;
 	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
@@ -107,8 +110,9 @@ void AUndertowMenuScene::Tick(float DeltaSeconds)
 	// Slow push-in with a little drift; loops gently.
 	if (Cam)
 	{
-		const FVector Pos = CameraOrigin + FVector(FMath::Sin(Time * 0.07f) * 92.f,
+		const FVector Drift = FVector(FMath::Sin(Time * 0.07f) * 92.f,
 			FMath::Sin(Time * 0.08f) * 57.f, FMath::Sin(Time * 0.06f) * 16.f);
+		const FVector Pos = CameraOrigin + Drift * (bCareHomeBackdrop ? 0.40f : 1.f);
 		Cam->SetActorLocationAndRotation(Pos, (CameraAim - Pos).Rotation());
 	}
 }
@@ -127,8 +131,10 @@ void AUndertowMenuHUD::Button(FName Id, const FString& Label, float X, float Y, 
 {
 	// Options/back rows in Grenze, same restrained hover as the art labels.
 	const bool bHot = Hover == Id;
-	DrawText(Label, bHot ? FLinearColor(0.95f, 0.92f, 0.86f) : FLinearColor(0.7f, 0.68f, 0.64f),
-		X, Y, MenuFont ? MenuFont.Get() : GEngine->GetLargeFont(), 1.6f * Scale);
+	const FSlateFontInfo Font(MenuFont ? MenuFont.Get() : GEngine->GetLargeFont(), FMath::Max(12, FMath::RoundToInt(26.f * Scale)));
+	FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(Label), Font,
+		bHot ? FLinearColor(0.95f, 0.92f, 0.86f) : FLinearColor(0.7f, 0.68f, 0.64f));
+	Canvas->DrawItem(Item);
 	if (bHot) DrawRect(FLinearColor(0.6f, 0.06f, 0.05f, 0.9f), X - 18.f * Scale, Y + H * 0.35f, 6.f * Scale, 6.f * Scale);
 	AddHitBox(FVector2D(X - 24.f * Scale, Y - 8.f * Scale), FVector2D(W, H), Id, true);
 }
@@ -164,11 +170,10 @@ void AUndertowMenuHUD::DrawHUD()
 	{
 		UFont* F = MenuFont ? MenuFont.Get() : GEngine->GetLargeFont();
 		const FLinearColor C(0.78f, 0.76f, 0.71f);
-		DrawText(TEXT("Opcje"), FLinearColor(0.62f, 0.05f, 0.04f), OX + 143.f * S, OY + 96.f * S, F, 2.4f * S);
+		DrawText(TEXT("Sterowanie"), FLinearColor(0.62f, 0.05f, 0.04f), OX + 143.f * S, OY + 96.f * S, F, 2.4f * S);
 		DrawText(TEXT("WASD – ruch    mysz – rozglądanie"), C, OX + 150.f * S, OY + 210.f * S, F, 1.2f * S);
 		DrawText(TEXT("F – latarka    E – użyj    Q – wstrzymaj oddech"), C, OX + 150.f * S, OY + 245.f * S, F, 1.2f * S);
-		DrawText(TEXT("Tab – pokaż cel    Esc – pauza"), C, OX + 150.f * S, OY + 280.f * S, F, 1.2f * S);
-		Button("ResetSave", TEXT("Nowa gra (od pierwszej nocy)"), OX + 150.f * S, OY + 330.f * S, 460.f * S, 50.f * S, S);
+		DrawText(TEXT("Shift – przyspiesz    Esc – pauza"), C, OX + 150.f * S, OY + 280.f * S, F, 1.2f * S);
 		Button("Back", TEXT("Wróć"), OX + 150.f * S, OY + 410.f * S, 300.f * S, 50.f * S, S);
 	}
 #if !UE_BUILD_SHIPPING
@@ -212,17 +217,10 @@ void AUndertowMenuHUD::NotifyHitBoxClick(FName BoxName)
 	UE_LOG(LogTemp, Log, TEXT("Menu: hit %s"), *BoxName.ToString());
 	if (BoxName == "Play")
 	{
-		UGameplayStatics::OpenLevel(this, TEXT("/Game/Maps/L_Undertow_Staging"), true, TEXT("Play"));
+		AUndertowCareHome::Open(this);
 	}
 	else if (BoxName == "Options") bOptions = true;
 	else if (BoxName == "Back") bOptions = false;
-	else if (BoxName == "ResetSave")
-	{
-		GConfig->SetInt(TEXT("Undertow.Progress"), TEXT("Night"), 1, GGameUserSettingsIni);
-		GConfig->SetInt(TEXT("Undertow.Progress"), TEXT("CheckpointStep"), 0, GGameUserSettingsIni);
-		GConfig->Flush(false, GGameUserSettingsIni);
-		bOptions = false;
-	}
 	else if (BoxName == "Quit")
 	{
 		UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);

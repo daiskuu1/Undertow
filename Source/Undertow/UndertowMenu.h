@@ -28,6 +28,7 @@ private:
 	FVector CameraOrigin = FVector::ZeroVector;
 	FVector CameraAim = FVector::ZeroVector;
 	float Time = 0.f;
+	bool bCareHomeBackdrop = false;
 };
 
 // Canvas main menu: title, GRAJ / OPCJE / WYJDZ, simple options panel.

@@ -63,6 +63,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Hiding")
 	bool IsHoldingBreath() const { return bHiding && bBreathKey && Breath > 0.f; }
 
+	UCameraComponent* GetCareCamera() const { return Camera.Get(); }
+	bool IsCareHoldingBreath() const { return bCareHome && bBreathKey && Breath > 0.f && !bCareBreathSpent; }
+	bool IsCareHurrying() const { return bCareHome && bHurrying && !IsCareHoldingBreath(); }
+	void SetCareCameraOffset(float Offset) { CareCameraOffset = Offset; }
+	void SetCarePace(float Pace);
+
 	void ResetForNight();
 	bool TryRechargeFlashlight(float ExtraSeconds);
 
@@ -156,13 +162,20 @@ private:
 	float QATime = 0.f;
 	float QAChargeAtOff = 0.f;
 
+	void StartHurry() { bHurrying = bCareHome; }
+	void StopHurry() { bHurrying = false; }
+	bool CareMovementLocked() const;
 	float StepDistance = 0.f;
+	float CareCameraOffset = 0.f;
+	bool bCareHome = false;
+	bool bHurrying = false;
+	bool bCareBreathSpent = false;
 	bool bHiding = false;
 	bool bBreathKey = false;
 	float Breath = 1.f;
 public:
 	void BreathPressed() { bBreathKey = true; }
-	void BreathReleased() { bBreathKey = false; }
+	void BreathReleased() { bBreathKey = false; bCareBreathSpent = false; }
 private:
 	float DefaultCapacitySeconds = 90.f;
 	float BatteryRemainingSeconds = 90.f;
