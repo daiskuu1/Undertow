@@ -6,9 +6,16 @@ Główna mapa to `/Game/Maps/L_CareHome`. Jeśli pracujesz bezpośrednio w edyto
 
 1. Uruchom grę przez **GRAJ**. Sprawdź wejście z werandy do korytarza i do pokoju 31 w obu kierunkach. Krawędzie podłogi w progu powinny być na tej samej wysokości.
 2. Podejdź do rekwizytów i sprawdź **E**. Po odłożeniu kartki ruch ma wrócić. Patrząc na rekwizyt przez ścianę, nie powinno być podpowiedzi.
-3. Przejdź do dyżurki, jadalni i dalszego skrzydła z wyłączoną latarką i drugi raz z włączoną. Zapisz miejsca, w których widać pustkę, nakładające się ściany albo w których postać zahacza o framugę.
+3. Przejdź do dyżurki, jadalni i dalszego skrzydła z wyłączonym światłem i drugi raz z włączoną zapalniczką lub lampą. Zapisz miejsca, w których widać pustkę, nakładające się ściany albo w których postać zahacza o framugę.
 4. Sprawdź pauzę, powrót z pauzy i rozglądanie w pełnym ekranie. Po rozpoczęciu rozgrywki porusz myszą od razu, bez przytrzymywania przycisku.
 5. Przy zgłoszeniu podaj pomieszczenie, kierunek patrzenia, wersję commita i ujęcie z gry. Zgłoszenie jest dużo łatwiejsze do powtórzenia z tymi czterema informacjami.
+
+## Trasa fabularna
+
+- W ogrodzie jest klucz do rozdzielni. Rozdzielnia łączy hol z placem dostaw i archiwum. Za placem jest wejście do pralni.
+- Po rozwiązaniu zadania w pralni otwiera się hydroterapia. Łącznik przy szafkach wraca do korytarza za jadalnią.
+- Boczne przejście przy zachodnim murze ogrodu prowadzi do szklarni. Za szklarnią ścieżka w lesie wraca do fotela.
+- Sprawdź każdy próg po dodaniu mebli lub gruzu. Przy wejściu do jadalni pianino zostawia środek przejścia wolny.
 
 ## Znaczniki w Unreal
 

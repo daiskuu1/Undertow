@@ -9,6 +9,7 @@ class UStaticMeshComponent;
 class ACameraActor;
 class UTexture2D;
 class UFont;
+class UAudioComponent;
 
 // Menu scenery: exterior camera push-in, drifting fireflies, lit 4B window.
 UCLASS(NotPlaceable)
@@ -49,5 +50,14 @@ private:
 	UPROPERTY() TObjectPtr<UFont> MenuFont;
 	FName Hover;
 	bool bOptions = false;
+	UPROPERTY() TObjectPtr<UAudioComponent> Music;
+	bool bLeaving = false;
+	float LeaveAt = 0.f;
+	FString Notice;
+	void ApplyPreset(bool bHigh);
+	void ToggleRT();
+	void ToggleWindow();
+	bool RTSupported() const;
+	bool RTEnabled() const;
 	float Opened = 0.f;
 };

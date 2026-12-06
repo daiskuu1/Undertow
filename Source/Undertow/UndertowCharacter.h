@@ -65,9 +65,11 @@ public:
 
 	UCameraComponent* GetCareCamera() const { return Camera.Get(); }
 	bool IsCareHoldingBreath() const { return bCareHome && bBreathKey && Breath > 0.f && !bCareBreathSpent; }
-	bool IsCareHurrying() const { return bCareHome && bHurrying && !IsCareHoldingBreath(); }
+	bool IsCareHurrying() const { return bCareHome && bHurrying && !IsCareHoldingBreath() && CareLimp < 0.35f; }
 	void SetCareCameraOffset(float Offset) { CareCameraOffset = Offset; }
 	void SetCarePace(float Pace);
+	void SetCareLimp(float L) { CareLimp = L; }
+	float GetCareLimp() const { return CareLimp; }
 
 	void ResetForNight();
 	bool TryRechargeFlashlight(float ExtraSeconds);
@@ -98,6 +100,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<class UUndertowViewHand> ViewHand;
+
+	UPROPERTY(VisibleAnywhere, Category = "Flashlight")
+	TObjectPtr<class UPointLightComponent> Lantern;
+	float LanternFlicker = 0.f;
 	float HeadBobPhase = 0.f;
 	float HeadBobBlend = 0.f;
 
@@ -128,6 +134,7 @@ private:
 	void Turn(float Value);
 	void LookUp(float Value);
 	void ToggleFlashlight();
+	void Blink();
 	void SetFlashlightState(EFlashlightState NewState);
 
 	// Interaction
@@ -167,6 +174,7 @@ private:
 	bool CareMovementLocked() const;
 	float StepDistance = 0.f;
 	float CareCameraOffset = 0.f;
+	float CareLimp = 0.f;
 	bool bCareHome = false;
 	bool bHurrying = false;
 	bool bCareBreathSpent = false;

@@ -1,6 +1,6 @@
 # Undertow — Design Document (Care Home direction)
 
-Status: agreed direction, not yet built. Replaces the apartment-block / Tenant design.
+This is the original care-home design brief. The current map, routes, and editor checks are in [the project guide](Tasks_Friend.md).
 
 ## 1. Pitch
 

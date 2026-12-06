@@ -51,7 +51,7 @@ def mesh(label, mesh_asset, point, size=(1, 1, 1), yaw=0, mat=None, solid=True):
     if solid:
         component.set_collision_profile_name("BlockAll")
     else:
-        component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        component.set_collision_profile_name("NoCollision")
     return actor
 
 
@@ -154,7 +154,7 @@ def dining_room():
     worn = material("worn_plaster_wall")
     wall("DiningEast", False, -1240, -1060, -175, plaster, ((-700, -520),))
     wall("DiningWest", False, -2490, -1060, -175, worn, ((-700, -520),))
-    wall("DiningSouth", True, -1060, -2490, -1240, plaster)
+    wall("DiningSouth", True, -1060, -2490, -1240, plaster, ((-1915, -1675),))
     wall("DiningNorth", True, -175, -2490, -1240, worn, ((-1905, -1685),))
     wood = material("wood_floor_worn")
     box("DiningRailSouth", (-1865, -1040, 103), (1250, 7, 9), wood)
@@ -195,7 +195,7 @@ def service_rooms():
     plaster = material("painted_plaster_wall")
     worn = material("worn_plaster_wall")
     wall("ServiceNorth", True, -380, -3220, -2490, plaster)
-    wall("ServiceSouth", True, -865, -3220, -2490, worn)
+    wall("ServiceSouth", True, -865, -3220, -2490, worn, ((-3090, -2850),))
     wall("ServiceWest", False, -3220, -865, -380, worn, ((-700, -520),))
     low = material("StationDesk")
     for index, x in enumerate((-2605, -2780, -3125)):
@@ -236,8 +236,17 @@ def garden():
         ("East", False, -1270, -175, 955),
         ("North", True, 955, -2365, -1270),
     ):
-        wall("Garden" + line, along_x, fixed, start, end, brick, height=135)
-        face("GardenCap" + line, along_x, fixed, start, end, 9, 138, trim)
+        if line == "North":
+            for suffix, edge0, edge1 in (("Left", start, -2310), ("Right", -2090, end)):
+                wall(f"Garden{line}{suffix}", along_x, fixed, edge0, edge1, brick, height=135)
+                face(f"GardenCap{line}{suffix}", along_x, fixed, edge0, edge1, 9, 138, trim)
+        elif line == "West":
+            for suffix, edge0, edge1 in (("Lower", start, 390), ("Upper", 630, end)):
+                wall(f"Garden{line}{suffix}", along_x, fixed, edge0, edge1, brick, height=135)
+                face(f"GardenCap{line}{suffix}", along_x, fixed, edge0, edge1, 9, 138, trim)
+        else:
+            wall("Garden" + line, along_x, fixed, start, end, brick, height=135)
+            face("GardenCap" + line, along_x, fixed, start, end, 9, 138, trim)
 
     for index, (x, y, w, d) in enumerate(((-2180, 170, 275, 300), (-1470, 340, 230, 290), (-1850, 755, 485, 215))):
         box(f"RaisedPlantBed{index}", (x, y, 27), (w, d, 54), brick)
@@ -254,7 +263,7 @@ def garden():
             box(f"Bench{index}Plank{plank}", (x, 624 + plank, 49), (156, 12, 4), material("wood_floor_worn"))
         box(f"Bench{index}Back", (x, 638, 79), (156, 8, 18), material("wood_floor_worn"))
 
-    for index, (x, y) in enumerate(((-2810, 445), (-2840, 670), (-2350, 1870), (-1580, 1910), (-1355, 2070), (-1120, 1595), (-2600, 1380), (-1850, 2320))):
+    for index, (x, y) in enumerate(((-2810, 445), (-2840, 670), (-4250, 1870), (-1560, 1910), (-1355, 2070), (-1120, 1595), (-2600, 1080), (-1440, 2320))):
         scale = r.uniform(.71, 1.02)
         mesh(f"PinesBeyondFence{index}", asset("/Game/Environment/TitleSet/SM_TitlePine"), (x, y, -20),
              (scale, scale, scale), r.randrange(360), solid=False)
@@ -274,7 +283,7 @@ def deeper_wing():
     paint = material("painted_plaster_wall")
     floor_ceiling("DeeperHall", (-4300, -3220, -740, -480), lino)
     wall("DeeperNorth", True, -480, -4300, -3220, paint)
-    wall("DeeperSouth", True, -740, -4300, -3220, worn)
+    wall("DeeperSouth", True, -740, -4300, -3220, worn, ((-3630, -3390),))
     for index, x in enumerate((-3480, -3850, -4130)):
         for y in (-706, -514):
             box(f"DeepPier{index}_{y}", (x, y, 148), (34, 36, 296), paint)
@@ -282,15 +291,15 @@ def deeper_wing():
         furnishing(f"DeepTube{index}", "mounted_fluorescent_lights", (x - 34, -610, 285), yaw=0, solid=False)
         light(f"DeepLight{index}", (x - 34, -610, 265), (175, 191, 190), (11, 5, 12)[index], 410, downward=True)
 
-    marker("UT_Care_Threshold", (-3760, -610, 90), yaw=180)
-    marker("UT_Care_ThresholdExit", (-4080, -610, 90), yaw=180)
+    marker("UT_Care_Threshold", (-4610, 1980, 90), yaw=-90)
+    marker("UT_Care_ThresholdExit", (-4610, 1630, 90), yaw=-90)
     marker("UT_Care_Cue", (-4195, -666, 90), yaw=180)
 
     floor_ceiling("EchoRoom", (-5250, -4300, -980, -285), material("terrazzo_tiles"))
     wall("EchoEast", False, -4300, -980, -285, worn, ((-700, -520),))
     wall("EchoWest", False, -5250, -980, -285, paint)
     wall("EchoSouth", True, -980, -5250, -4300, worn)
-    wall("EchoNorth", True, -285, -5250, -4300, paint)
+    wall("EchoNorth", True, -285, -5250, -4300, paint, ((-4690, -4450),))
     furnishing("EchoWindowChair", "GreenChair_01", (-4930, -417, 0), yaw=90)
     furnishing("EchoSideTable", "side_table_01", (-4818, -411, 0), yaw=0)
     furnishing("EchoClock", "wall_clock", (-4930, -314, 241), yaw=-90, solid=False)

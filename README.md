@@ -6,7 +6,7 @@ Budzisz się w domu opieki nad morzem. Na dyżurce nikogo nie ma, ale za ścian�
 
 Na Windows uruchom **Undertow.exe** i kliknij **GRAJ**.
 
-**WASD** – ruch · **mysz** – rozglądanie · **Shift** – przyspiesz · **F** – latarka · **E** – użyj lub odłóż · **Q** – wstrzymaj oddech · **Esc** – pauza
+**WASD** – ruch · **mysz** – rozglądanie · **Shift** – przyspiesz · **F** – zapalniczka lub lampa · **E** – użyj lub odłóż · **Q** – wstrzymaj oddech · **Esc** – pauza
 
 W pauzie możesz wrócić do gry albo zacząć od początku.
 
@@ -28,8 +28,8 @@ Skrypt [Build-Windows.ps1](Scripts/Build-Windows.ps1) pakuje grę na Windows. Po
 ## Struktura projektu
 
 - `L_CareHomeTitle` zawiera ujęcie werandy do animowanego menu. Graj otwiera `L_CareHome`.
-- `build_carehome.py` składa mapę i uruchamia `abandon_carehome.py` z nocnymi rekwizytami oraz `build_carehome_west_wing.py` z jadalnią, ogrodem i dalszym skrzydłem.
-- W `Source/Undertow` klasa `UndertowGameMode` uruchamia rozgrywkę. `UndertowCharacter` obsługuje ruch i interakcje, `UndertowCareHome` czyta znaczniki z mapy i prowadzi historię, a `UndertowHUD` wyświetla kartki, napisy i pauzę.
+- `build_carehome.py` składa mapę. `abandon_carehome.py` i `dress_models.py` dodają nocne rekwizyty, a `build_carehome_west_wing.py` i `build_carehome_campaign.py` budują skrzydła, przejścia i dalsze etapy historii.
+- W `Source/Undertow` klasa `UndertowGameMode` uruchamia rozgrywkę. `UndertowCharacter` obsługuje ruch i interakcje, `UndertowCareHome` i `UndertowCareHomeStory.cpp` prowadzą historię i otwierają przejścia, a `UndertowHUD` wyświetla kartki, napisy i pauzę.
 - `Content/CareHome` zawiera gotowe zasoby Unreal pobierane przez Git LFS. W `Blender`, `Audio/Raw` i `Art` są pliki źródłowe naszych modeli, dźwięków i grafiki. Ponowny import zestawu Poly Haven czyta katalog `UNDERTOW_CARE_ASSET_ROOT` z folderami `models` i `textures`.
 - `Plugins/EngineWire` łączy narzędzia z edytorem Unreal. Rozgrywka w paczce Windows ma własny kod w `Source/Undertow`.
-- [Test-CareHome.ps1](Scripts/QA/Test-CareHome.ps1) sprawdza trasę główną, ogród i podstawowe sterowanie w kompilacji deweloperskiej. Podaj folder Unreal w parametrze `-EnginePath`. Logi trafiają do `Saved/Logs`.
+- [Test-CareHome.ps1](Scripts/QA/Test-CareHome.ps1) sprawdza trasę główną, ogród, obie księgi odwiedzin i podstawowe sterowanie w kompilacji deweloperskiej. Podaj folder Unreal w parametrze `-EnginePath`. Logi trafiają do `Saved/Logs`.

@@ -89,7 +89,7 @@ def debris(prefix, cx, cy, radius, n, mat):
 
 
 def documents(prefix, cx, cy, radius, n):
-    paper = _mat("/Game/CareHome/Materials/MI_CH_painted_plaster_wall")
+    paper = _mat("/Game/CareHome/Materials/MI_CH_worn_plaster_wall")
     clumps = [(cx + RNG.uniform(-radius, radius) * 0.7, cy + RNG.uniform(-radius, radius) * 0.7)
               for _ in range(max(2, n // 5))]
     for i in range(n):
@@ -118,7 +118,7 @@ def cable(label, a, b, sag=25):
 
 def plank_cover(prefix, x0, x1, y, z0, z1, gap=None, mat=None):
     """Boards nailed across an opening. gap=(z_lo, z_hi) leaves a failed strip open for a beam."""
-    wood = mat or _mat("/Game/CareHome/Materials/MI_CH_StationDesk")
+    wood = mat or _mat("/Game/CareHome/Materials/MI_CH_DecayWoodFloor")
     z = z0 + 6
     k = 0
     while z < z1 - 4:
@@ -144,7 +144,7 @@ def beam(label, origin, rot, intensity=60.0, cone=9.0, length=1200.0):
     c.set_editor_property("inner_cone_angle", 0.0)          # soft edge, no hard spotlight rim
     c.set_editor_property("outer_cone_angle", cone)
     c.set_editor_property("attenuation_radius", length + 600)
-    c.set_editor_property("volumetric_scattering_intensity", 60.0)
+    c.set_editor_property("volumetric_scattering_intensity", 18.0)
     c.set_editor_property("intensity", intensity * 6.0)      # far origin: more energy, same floor pool
     c.set_editor_property("source_radius", 40.0)             # wide source = soft, sky-like shaft
     return _tag(s)
@@ -176,17 +176,17 @@ def dress_common_room(L=1800, W=900, T=30, H=400, n=5, win=220, sill=80, top=340
             plank_cover(f"AB_CR_Shut{i}", x - win / 2, x + win / 2, yin, sill, top)
         elif kind == "fail":
             plank_cover(f"AB_CR_Fail{i}", x - win / 2, x + win / 2, yin, sill, top, gap=(190, 260))
-            beam(f"AB_CR_Beam{i}", (x + 60, W / 2 + 700, 520), (-24, -95 + RNG.uniform(-6, 6), 0), 80.0, 4.0)
+            beam(f"AB_CR_Beam{i}", (x + 40, W / 2 + 520, 560), (-30, -94 + RNG.uniform(-5, 5), 0), 45.0, 6.0)
             # one board fell off and lies under the window
             box(f"AB_CR_Fallen{i}", (x + 30, yin - 40, 3), (win + 10, 20, 3),
                 _mat("/Game/CareHome/Materials/MI_CH_StationDesk"), (0, 8, 0), collide=False)
         else:  # chair window: someone tried, only the low boards hold
             plank_cover(f"AB_CR_Chair{i}", x - win / 2, x + win / 2, yin, sill, top, gap=(150, 330))
-            beam(f"AB_CR_BeamChair", (x + 120, W / 2 + 800, 640), (-27, -98, 0), 110.0, 6.0)
+            beam(f"AB_CR_BeamChair", (x + 60, W / 2 + 560, 600), (-32, -96, 0), 60.0, 7.0)
     # Barricades that break the veranda into pockets (kept off the door->chair line at x in [-260,60]).
-    stack("AB_CR_StackW", (-640, 120, 0), 20, [(120, 70, 60), (100, 60, 55), (80, 50, 40)])
-    stack("AB_CR_StackE", (560, -60, 0), -15, [(140, 80, 70), (90, 70, 50)])
-    stack("AB_CR_StackNE", (760, 300, 0), 5, [(100, 100, 80), (90, 80, 60), (60, 50, 40)])
+    # retired primitive stack: stack("AB_CR_StackW", (-640, 120, 0), 20, [(120, 70, 60), (100, 60, 55), (80, 50, 40)])
+    # retired primitive stack: stack("AB_CR_StackE", (560, -60, 0), -15, [(140, 80, 70), (90, 70, 50)])
+    # retired primitive stack: stack("AB_CR_StackNE", (760, 300, 0), 5, [(100, 100, 80), (90, 80, 60), (60, 50, 40)])
     # Collapsed ceiling corner + rubble, hanging cables from the hole.
     box("AB_CR_CeilingSlab", (-760, -330, 40), (260, 180, 14), plaster, (22, 10, -9), collide=True)
     debris("AB_CR_Rubble", -720, -300, 190, 26, plaster)
@@ -224,35 +224,269 @@ def dress_room31(rx=600, ry=-995, depth=450, ch=300):
     south = ry - depth / 2
     # Bedding dragged off the east side of the bed, pooled on the floor.
     # Draped over the east edge of the mattress, hanging down the side.
-    box("AB_R31_BlanketDrape", (rx + 172, ry - 115, 30), (4, 120, 44), cloth, (0, 2, -8), collide=False)
-    box("AB_R31_BlanketTop", (rx + 150, ry - 115, 49), (45, 120, 3), cloth, (0, 2, 4), collide=False)
-    # Crumpled pool on the floor: several overlapping lumps, not one slab.
-    for k in range(5):
-        box(f"AB_R31_BlanketPool{k}", (rx + 190 + RNG.uniform(-14, 14), ry - 115 + RNG.uniform(-50, 50),
-                                       3 + k * 1.5), (RNG.uniform(28, 46), RNG.uniform(30, 55), RNG.uniform(4, 9)),
-            cloth, (RNG.uniform(-12, 12), RNG.uniform(0, 360), RNG.uniform(-12, 12)), collide=False)
-    box("AB_R31_Pillow", (rx + 185, ry - 190, 9), (45, 30, 14), cloth, (0, -22, 6), collide=False)
+    # Low crumpled pool on the floor beside the bed (no slabs on or against the mattress).
+    for k in range(4):
+        box(f"AB_R31_BlanketPool{k}", (rx + 200 + RNG.uniform(-10, 10), ry - 115 + RNG.uniform(-35, 35),
+                                       2 + k * 0.8), (RNG.uniform(26, 40), RNG.uniform(28, 44), RNG.uniform(2.5, 5)),
+            cloth, (RNG.uniform(-6, 6), RNG.uniform(0, 360), RNG.uniform(-6, 6)), collide=False)
     # Papers spilling from the nightstand (south-west corner, away from the cabinet lane).
     documents("AB_R31_Spill", rx - 20, ry - 160, 35, 12)
     # Torn ceiling cable over the bed, end lying on the mattress.
     cable("AB_R31_Cable", (rx + 110, ry - 40, ch - 2), (rx + 70, ry - 130, 55), sag=30)
     # Water stain bleeding down the south wall from a ceiling leak.
     stain = tinted_dark = _mat("/Game/Environment/Staging/M_BlackRubber")
-    damp = _mat("/Game/CareHome/Materials/MI_CH_CorridorWains") or plaster
-    for k, (dx, w, h, z) in enumerate(((0, 110, 70, ch - 40), (-18, 70, 120, ch - 95),
-                                       (14, 40, 160, ch - 120), (-6, 22, 210, ch - 140))):
-        box(f"AB_R31_Stain{k}", (rx + 60 + dx, south + 1.2 + k * 0.2, z), (w, 0.6, h), damp,
-            (0, 0, RNG.uniform(-6, 6)), collide=False)
-    box("AB_R31_StainCeil", (rx + 60, south + 45, ch - 0.8), (120, 90, 0.6), damp, (0, 17, 0), collide=False)
+    # No overlay panels: the distressed plaster texture carries the age. Only fallen flakes remain.
     debris("AB_R31_Flakes", rx + 60, south + 30, 30, 8, plaster)
     # Narrow light leak: a crack in the south (exterior) wall, lit by the yard lamp outside.
-    box("AB_R31_CrackPlug", (rx - 90, south - 2, 150), (6, 3, 90), stain, (0, 0, 9), collide=False)
+    box("AB_R31_CrackPlug", (rx - 90, south - 2, 160), (2.5, 3, 70), stain, (0, 0, 14), collide=False)
     beam("AB_R31_Leak", (rx - 95, south - 260, 220), (-14, 90, 0), 70.0, 2.5, 700.0)
     return len(SPAWNED)
 
 
+def wheelchair(cx=-20, cy=125, yaw=90):
+    """Empty wheelchair facing the wake-up spot (Start_ByChair at y~230, looking -Y).
+    Built from primitives; non-colliding so it can never block the opening route."""
+    steel = _mat("/Game/Environment/Staging/M_DarkSteel") or _mat("/Game/Environment/Staging/M_BlackRubber")
+    rubber = _mat("/Game/Environment/Staging/M_BlackRubber") or steel
+    seat = _mat("/Game/CareHome/Materials/MI_CH_Blanket") or steel
+    import math
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    P = lambda fx, fy, z: (cx + fx * c - fy * s, cy + fx * s + fy * c, z)   # local fwd=x, side=y
+    for side in (-1, 1):
+        mesh(f"AB_WC_Wheel{side}", CYL, P(-8, side * 30, 30), (60, 60, 3), rubber, (0, yaw, 90), collide=False)
+        mesh(f"AB_WC_Hub{side}", CYL, P(-8, side * 31, 30), (8, 8, 5), steel, (0, yaw, 90), collide=False)
+        mesh(f"AB_WC_Caster{side}", CYL, P(26, side * 22, 7), (13, 13, 3), rubber, (0, yaw, 90), collide=False)
+        box(f"AB_WC_Rail{side}", P(5, side * 24, 46), (44, 2.5, 2.5), steel, (0, yaw, 0), collide=False)
+        box(f"AB_WC_Post{side}", P(-20, side * 22, 68), (2.5, 2.5, 50), steel, (-8, yaw, 0), collide=False)
+        box(f"AB_WC_Handle{side}", P(-30, side * 22, 92), (14, 2.5, 2.5), rubber, (0, yaw, 0), collide=False)
+        box(f"AB_WC_Footrest{side}", P(34, side * 12, 14), (10, 14, 1.5), steel, (0, yaw + side * 9, 0), collide=False)
+    box("AB_WC_Seat", P(4, 0, 46), (42, 44, 3), seat, (3, yaw, 0), collide=False)          # sagging sling
+    box("AB_WC_Back", P(-20, 0, 70), (3, 44, 36), seat, (-8, yaw, 0), collide=False)
+    box("AB_WC_Blanket", P(10, 6, 49), (30, 34, 2.5), seat, (6, yaw + 14, -4), collide=False)  # left behind
+    return len(SPAWNED)
+
+
+def wall_breach(label, c, axis, w, h, depth=34):
+    """Chunk broken out of a wall: dark cavity, jagged lip pieces, rubble fan on the floor below."""
+    dark = _mat("/Game/Environment/Staging/M_BlackRubber")
+    plaster = _mat("/Game/CareHome/Materials/MI_CH_worn_plaster_wall")
+    size = (depth, w, h) if axis == "x" else (w, depth, h)
+    box(f"{label}_Cavity", c, size, dark, collide=False)
+    for k in range(7):  # jagged lip around the hole edge
+        ang = k / 7 * 6.283
+        ox, oz = (w / 2) * unreal.MathLibrary.cos(ang), (h / 2) * unreal.MathLibrary.sin(ang)
+        pos = (c[0], c[1] + ox, c[2] + oz) if axis == "x" else (c[0] + ox, c[1], c[2] + oz)
+        box(f"{label}_Lip{k}", pos, (RNG.uniform(10, 22), RNG.uniform(8, 18), RNG.uniform(8, 16)), plaster,
+            (RNG.uniform(-25, 25), RNG.uniform(0, 360), RNG.uniform(-25, 25)), collide=False)
+    debris(f"{label}_Fall", c[0], c[1], w * 0.6, 16, plaster)
+
+
+def overgrowth(label, c, axis, w, h, n=26):
+    """Ivy/moss mass creeping up a damp wall: overlapping dark-green leaf clumps, densest at the base."""
+    leaf = _mat("/Game/CareHome/Materials/MI_CH_CorridorWains") or _mat("/Game/CareHome/Materials/MI_CH_worn_plaster_wall")
+    for k in range(n):
+        u, v = RNG.uniform(-w / 2, w / 2), abs(RNG.gauss(0, h / 3))
+        pos = (c[0], c[1] + u, v + 8) if axis == "x" else (c[0] + u, c[1], v + 8)
+        s = RNG.uniform(10, 26) * (1.3 - v / (h * 1.5))
+        box(f"{label}_Leaf{k}", pos, (s, s * 0.9, s * 0.35) if axis != "x" else (s * 0.35, s, s * 0.9), leaf,
+            (RNG.uniform(-30, 30), RNG.uniform(0, 360), RNG.uniform(-30, 30)), collide=False)
+    for k in range(3):  # trailing stems
+        x0 = RNG.uniform(-w / 2, w / 2)
+        a = (c[0], c[1] + x0, 6) if axis == "x" else (c[0] + x0, c[1], 6)
+        b = (a[0], a[1] + RNG.uniform(-30, 30), h) if axis == "x" else (a[0] + RNG.uniform(-30, 30), a[1], h)
+        cable(f"{label}_Stem{k}", a, b, sag=-6)
+
+
+def broken_floor(label, cx, cy, n=8, wood=True):
+    """Lifted, snapped floorboards / cracked tiles; thin and non-colliding so the pawn walks over."""
+    m = _mat("/Game/CareHome/Materials/MI_CH_StationDesk") if wood else _mat("/Game/CareHome/Materials/MI_CH_worn_plaster_wall")
+    dark = _mat("/Game/Environment/Staging/M_BlackRubber")
+    box(f"{label}_Void", (cx, cy, 0.3), (90, 60, 0.4), dark, (0, RNG.uniform(0, 90), 0), collide=False)
+    for k in range(n):
+        box(f"{label}_Piece{k}", (cx + RNG.uniform(-55, 55), cy + RNG.uniform(-40, 40), 2 + RNG.uniform(0, 4)),
+            (RNG.uniform(40, 90) if wood else RNG.uniform(18, 30), RNG.uniform(9, 13) if wood else RNG.uniform(18, 30), 2),
+            m, (RNG.uniform(-14, 14), RNG.uniform(0, 360), RNG.uniform(-10, 10)), collide=False)
+
+
+def dress_decay():
+    # Breaches: common room west wall, corridor south wall (west end), Room 31 east wall above the bed.
+    wall_breach("AB_DK_BreachCRW", (-905, -150, 170), "x", 110, 130)
+    wall_breach("AB_DK_BreachCO", (-640, -742, 150), "y", 90, 110)
+    wall_breach("AB_DK_BreachR31", (812, -1150, 200), "x", 70, 80)
+    # Overgrowth on damp walls that face the sea / leak.
+    overgrowth("AB_DK_IvyCRW", (-895, 250, 0), "x", 220, 260)
+    overgrowth("AB_DK_IvyCRE", (895, 120, 0), "x", 160, 200)
+    overgrowth("AB_DK_IvyR31", (600, -1215, 0), "y", 140, 180, n=18)
+    # Broken floors, kept off the route lanes (x=-200 and y=-610 lines, door->cabinet lane).
+    broken_floor("AB_DK_FloorCR0", -560, 300)
+    broken_floor("AB_DK_FloorCR1", 450, -250)
+    broken_floor("AB_DK_FloorCO", 200, -680, wood=False)
+    broken_floor("AB_DK_FloorR31", 760, -900)
+
+
+def dead_plant(label, cx, cy, tipped=False):
+    """Untended pot: cracked clay, spilled dry soil, bare brown stalks drooping over the rim."""
+    clay = _mat("/Game/CareHome/Materials/MI_CH_StationDesk")
+    soil = _mat("/Game/Environment/Staging/M_BlackRubber")
+    rot = (0, RNG.uniform(0, 360), 78 if tipped else 0)
+    mesh(f"{label}_Pot", CYL, (cx, cy, 18 if not tipped else 14), (34, 34, 36), clay, rot, collide=False)
+    box(f"{label}_Shard", (cx + 24, cy - 10, 2), (14, 9, 2), clay, (0, RNG.uniform(0, 360), 8), collide=False)
+    box(f"{label}_Soil", (cx + (30 if tipped else 12), cy, 0.6), (50 if tipped else 26, 34, 1), soil,
+        (0, RNG.uniform(0, 360), 0), collide=False)
+    top = (cx, cy, 38) if not tipped else (cx + 20, cy, 18)
+    for k in range(6):  # withered stalks, sagging outward
+        ang = k / 6 * 6.283
+        end = (top[0] + 32 * unreal.MathLibrary.cos(ang), top[1] + 32 * unreal.MathLibrary.sin(ang),
+               top[2] - RNG.uniform(10, 30))
+        cable(f"{label}_Stalk{k}", top, end, sag=-12)
+    for k in range(5):  # fallen dry leaves
+        box(f"{label}_Leaf{k}", (cx + RNG.uniform(-45, 45), cy + RNG.uniform(-45, 45), 0.4),
+            (7, 4, 0.3), clay, (0, RNG.uniform(0, 360), 0), collide=False)
+
+
+def pendant_lamps():
+    """Swap every mounted fluorescent fitting for an old cone-shade pendant with a bare bulb.
+    The fitting's RectLight stays (flicker/dead state unchanged). Lamps exist day and night."""
+    steel = _mat("/Game/Environment/Staging/M_DarkSteel") or _mat("/Game/Environment/Staging/M_BlackRubber")
+    cord = _mat("/Game/Environment/Staging/M_BlackRubber") or steel
+    cone = unreal.load_asset("/Engine/BasicShapes/Cone")
+    spots = []
+    for a in ACT.get_all_level_actors():
+        if not isinstance(a, unreal.StaticMeshActor):
+            continue
+        sm = a.static_mesh_component.static_mesh
+        if sm and "mounted_fluorescent_lights" in sm.get_path_name():
+            spots.append(a.get_actor_location())
+            ACT.destroy_actor(a)
+    for k, p in enumerate(spots):
+        drop = RNG.uniform(45, 75)
+        for lab, m, c, size, mat, rot in (
+                ("Cord", CYL, (p.x, p.y, p.z - drop / 2), (1.2, 1.2, drop), cord, (0, 0, 0)),
+                ("Shade", cone, (p.x, p.y, p.z - drop - 12), (42, 42, 24), steel, (0, 0, 0)),
+                ("Bulb", unreal.load_asset("/Engine/BasicShapes/Sphere"), (p.x, p.y, p.z - drop - 22),
+                 (9, 9, 11), _mat("/Game/CareHome/Materials/MI_CH_painted_plaster_wall"), (0, 0, 0))):
+            a = ACT.spawn_actor_from_class(unreal.StaticMeshActor, V(*c), R(*rot))
+            a.static_mesh_component.set_static_mesh(m)
+            a.set_actor_label(f"AB_LMP{k}_{lab}")
+            a.set_actor_scale3d(V(size[0] / 100, size[1] / 100, size[2] / 100))
+            if mat: a.static_mesh_component.set_material(0, mat)
+            a.static_mesh_component.set_collision_profile_name("NoCollision")
+            a.static_mesh_component.set_cast_shadow(lab != "Bulb")
+    print(f"CH_LAMPS replaced={len(spots)}")
+
+
+def wardrobe(label, c, yaw, w=110, d=55, h=195, tilt=0, door_open=0):
+    """Primitive wardrobe: carcass, two doors (one may hang open), top cornice, feet."""
+    import math
+    wood = _mat("/Game/CareHome/Materials/MI_CH_StationDesk")
+    dark = _mat("/Game/CareHome/Materials/MI_CH_CorridorWains") or wood
+    cs, sn = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    P = lambda fx, fy, z: (c[0] + fx * cs - fy * sn, c[1] + fx * sn + fy * cs, z)
+    box(f"{label}_Body", P(0, 0, h / 2 + 6), (d, w, h), wood, (tilt, yaw, 0), collide=False)
+    box(f"{label}_Cornice", P(0, 0, h + 10), (d + 8, w + 8, 8), dark, (tilt, yaw, 0), collide=False)
+    for s in (-1, 1):
+        open_ = door_open if s == 1 else 0
+        box(f"{label}_Door{s}", P(d / 2 + 1 + open_ * 0.3, s * w / 4 + s * open_ * 0.25, h / 2 + 6),
+            (2, w / 2 - 3, h - 10), dark, (tilt, yaw + s * open_, 0), collide=False)
+        box(f"{label}_Foot{s}", P(0, s * (w / 2 - 6), 3), (d - 6, 6, 6), dark, (0, yaw, 0), collide=False)
+
+
+def dresser(label, c, yaw, w, d, h, drawers, missing=()):
+    """Chest of drawers with its own proportions; some drawers pulled out or gone."""
+    import math
+    tints = ["MI_CH_StationDesk", "MI_CH_CorridorWains", "MI_CH_worn_plaster_wall", "MI_CH_painted_plaster_wall"]
+    body = _mat(f"/Game/CareHome/Materials/{RNG.choice(tints)}")
+    front = _mat(f"/Game/CareHome/Materials/{RNG.choice(tints)}")
+    cs, sn = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    P = lambda fx, fy, z: (c[0] + fx * cs - fy * sn, c[1] + fx * sn + fy * cs, z)
+    box(f"{label}_Body", P(0, 0, h / 2), (d, w, h), body, (0, yaw, 0), collide=False)
+    dh = (h - 10) / drawers
+    for k in range(drawers):
+        if k in missing:
+            box(f"{label}_Gap{k}", P(d / 2 + 0.5, 0, 6 + dh * (k + .5)), (1, w - 8, dh - 4),
+                _mat("/Game/Environment/Staging/M_BlackRubber"), (0, yaw, 0), collide=False)
+            continue
+        pull = RNG.choice((0, 0, 0, 14, 26))
+        box(f"{label}_Drw{k}", P(d / 2 + 1 + pull, 0, 6 + dh * (k + .5)), (3 + pull * 0, w - 8, dh - 4), front,
+            (0, yaw, RNG.uniform(-1.5, 1.5)), collide=False)
+
+
+def dress_furniture():
+    # Shut windows (0 and 3) barricaded with wardrobes shoved against the glass; one leaning, one door ajar.
+    wardrobe("AB_WR_Win0", (-673, 418, 0), -90, tilt=-4)
+    wardrobe("AB_WR_Win3", (307, 418, 0), -90, door_open=35)
+    wardrobe("AB_WR_Win3b", (390, 410, 0), -95, w=70, h=160)           # second, smaller one wedged beside it
+    # Varied chests: no two alike, different heights/drawer counts, some gutted.
+    dresser("AB_DR_CR0", (-850, -350, 0), 0, 90, 45, 85, 3, missing=(1,))
+    dresser("AB_DR_CR1", (870, -100, 0), 180, 120, 50, 110, 5)
+    dresser("AB_DR_R31", (790, -820, 0), 180, 70, 40, 70, 2, missing=(0,))
+    dresser("AB_DR_NS", (-380, -1080, 0), 90, 100, 45, 125, 6, missing=(2, 4))
+    dresser("AB_DR_EN", (1500, -500, 0), 180, 140, 55, 90, 4)
+    # Overturned wardrobe lying in the entrance hall, a dumped mattress against the corridor wall.
+    wardrobe("AB_WR_EnFallen", (1350, -790, -60), 0, h=180, tilt=88)
+    box("AB_MT_Mattress", (-560, -560, 95), (190, 14, 85), _mat("/Game/CareHome/Materials/MI_CH_Blanket"),
+        (0, 0, 8), collide=False)
+
+
+def dress_corridor_rooms(cy=-610, cw=260):
+    """Corridor stops reading empty: a covered window at the west end, a side room left ajar on the south wall."""
+    wood = _mat("/Game/CareHome/Materials/MI_CH_StationDesk")
+    dark = _mat("/Game/Environment/Staging/M_BlackRubber")
+    south = cy - cw / 2
+    # West end window (x=-900): frame, dark glass, boards, wardrobe shoved against it.
+    # (West end x=-900 is the passage into the west wing: keep it open, no window there.)
+    # Side-room door on the south wall at x=150: casing, door hanging open into darkness, a chair inside.
+    box("AB_CO_SideCasing", (150, south + 3, 112), (110, 6, 225), wood, collide=False)
+    box("AB_CO_SideDark", (150, south + 1, 105), (92, 2, 205), dark, collide=False)
+    box("AB_CO_SideDoor", (112, south + 32, 105), (90, 4, 205), wood, (0, 68, 0), collide=False)
+    box("AB_CO_SideSign", (225, south + 4, 170), (16, 1, 10), wood, collide=False)
+    documents("AB_CO_SideSpill", 150, south + 40, 30, 7)
+
+
+def kitchen(x0=-2200, x1=-1400, y0=-1500, y1=-1075, h=300):
+    """Abandoned kitchen behind the jadalnia's south door (x -1915..-1675). Shell collides; clutter does not."""
+    tile = _mat("/Game/CareHome/Materials/MI_CH_worn_plaster_wall")
+    floor = _mat("/Game/CareHome/Materials/MI_CH_LinoNight") or tile
+    steel = _mat("/Game/Environment/Staging/M_DarkSteel") or tile
+    wood = _mat("/Game/CareHome/Materials/MI_CH_StationDesk")
+    dark = _mat("/Game/Environment/Staging/M_BlackRubber")
+    cx, cy, w, d = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
+    box("AB_KT_Floor", (cx, cy, -10), (w, d, 20), floor)
+    box("AB_KT_Ceil", (cx, cy, h + 10), (w, d, 20), tile)
+    box("AB_KT_WallS", (cx, y0 - 15, h / 2), (w + 60, 30, h), tile)
+    box("AB_KT_WallW", (x0 - 15, cy, h / 2), (30, d, h), tile)
+    box("AB_KT_WallE", (x1 + 15, cy, h / 2), (30, d, h), tile)
+    # Counter run along the south wall with a rusted sink and a dead stove.
+    box("AB_KT_Counter", (cx, y0 + 35, 45), (w - 80, 60, 90), wood, collide=False)
+    box("AB_KT_Top", (cx, y0 + 35, 92), (w - 76, 64, 4), steel, collide=False)
+    box("AB_KT_Sink", (cx - 150, y0 + 35, 88), (70, 45, 10), dark, collide=False)
+    box("AB_KT_Stove", (cx + 200, y0 + 35, 47), (75, 62, 94), steel, (0, 0, 0), collide=False)
+    for k in range(4):
+        mesh(f"AB_KT_Burner{k}", CYL, (cx + 182 + (k % 2) * 36, y0 + 22 + (k // 2) * 26, 95), (18, 18, 1.5), dark, collide=False)
+    mesh("AB_KT_Pot", CYL, (cx + 182, y0 + 22, 104), (30, 30, 20), steel, (14, 0, 0), collide=False)
+    # Hanging wall cabinets, one door torn off and on the floor.
+    for k, ox in enumerate((-250, -60, 130)):
+        box(f"AB_KT_Upper{k}", (cx + ox, y0 + 22, 205), (120, 40, 70), wood, collide=False)
+    box("AB_KT_UpperDoor", (cx - 40, y0 + 120, 3), (60, 70, 2), wood, (0, 23, 0), collide=False)
+    # Central prep table, pulled crooked; trays, tins and broken crockery everywhere.
+    box("AB_KT_Table", (cx - 30, cy + 40, 85), (180, 80, 5), steel, (0, 7, 0), collide=False)
+    for s in (-1, 1):
+        for t in (-1, 1):
+            box(f"AB_KT_Leg{s}{t}", (cx - 30 + s * 82, cy + 40 + t * 34, 42), (4, 4, 84), steel, (0, 7, 0), collide=False)
+    for k in range(10):
+        mesh(f"AB_KT_Tin{k}", CYL, (cx + RNG.uniform(-300, 300), cy + RNG.uniform(-120, 120), 5),
+             (10, 10, 12), steel, (RNG.choice((0, 90)), RNG.uniform(0, 360), 0), collide=False)
+    debris("AB_KT_Crockery", cx + 60, cy - 40, 140, 22, _mat("/Game/CareHome/Materials/MI_CH_painted_plaster_wall"))
+    documents("AB_KT_Menus", cx - 200, cy + 60, 60, 8)
+    # Dead pendant over the table; light only leaks in from the jadalnia door.
+    cable("AB_KT_Cord", (cx - 30, cy + 40, h), (cx - 20, cy + 50, h - 90), sag=8)
+    print("CH_KITCHEN built")
+
+
 def run(**dims):
     enable_volumetric_fog()
+    # Primitive stand-ins retired (pendant_lamps, kitchen, dress_furniture, dress_corridor_rooms,
+    # wheelchair, dress_decay, dead_plant): replaced by real imported models in the model pass.
     n = dress_common_room(**{k: v for k, v in dims.items() if k in ("L", "W", "T", "H", "door_x")})
     if "cy" in dims:
         dress_corridor(dims["cy"], dims["cx0"], dims["cx1"])
@@ -279,8 +513,6 @@ def run(**dims):
     cable("AB_EN_Cable", (1250, -640, 298), (1300, -590, 150), sag=14)
     wood = _mat("/Game/CareHome/Materials/MI_CH_StationDesk")
     # Board nailed diagonally across the porch opening (east wall, x~1600): someone tried to seal it.
-    box("AB_EN_DoorBoard", (1592, -610, 130), (3, 200, 18), wood, (0, 0, 38), collide=False)
-    box("AB_EN_DoorBoardLow", (1592, -605, 60), (3, 180, 16), wood, (0, 0, -12), collide=False)
     # Toppled waiting bench along the west side of the hall.
     box("AB_EN_BenchSeat", (1020, -760, 22), (140, 40, 5), wood, (0, 4, 78), collide=False)
     box("AB_EN_BenchLeg0", (965, -745, 8), (5, 30, 16), wood, (0, 4, 0), collide=False)

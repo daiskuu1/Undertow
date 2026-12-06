@@ -45,6 +45,15 @@ AUndertowCharacter::AUndertowCharacter()
 	Flashlight->SetAttenuationRadius(3500.f);
 	Flashlight->SetVisibility(false);
 
+	Lantern = CreateDefaultSubobject<UPointLightComponent>(TEXT("Lantern"));
+	Lantern->SetupAttachment(Camera);
+	Lantern->SetIntensityUnits(ELightUnits::Lumens);
+	Lantern->SetLightColor(FLinearColor(1.f, 0.6f, 0.28f));
+	Lantern->SetAttenuationRadius(1000.f);
+	Lantern->SetSourceRadius(2.f);
+	Lantern->SetCastShadows(true);
+	Lantern->SetVisibility(false);
+
 	ViewHand = CreateDefaultSubobject<UUndertowViewHand>(TEXT("ViewHand"));
 	ViewHand->SetupAttachment(Camera);
 }
@@ -56,9 +65,14 @@ void AUndertowCharacter::BeginPlay()
 	BatteryRemainingSeconds = BatteryCapacitySeconds;
 	Flashlight->SetIntensity(FullIntensity);
 	bCareHome = GetWorld()->GetMapName().EndsWith(TEXT("L_CareHome"));
+#if !UE_BUILD_SHIPPING
+	{ FString V; if (FParse::Value(FCommandLine::Get(), TEXT("UndertowSpawnAt="), V, false)) { TArray<FString> P; V.ParseIntoArray(P, TEXT(","));
+		if (P.Num() >= 4) { SetActorLocation(FVector(FCString::Atof(*P[0]), FCString::Atof(*P[1]), FCString::Atof(*P[2])));
+			if (AController* C = GetController()) C->SetControlRotation(FRotator(P.Num() >= 5 ? FCString::Atof(*P[4]) : 0.f, FCString::Atof(*P[3]), 0.f)); } } }
+#endif
 	if (bCareHome)
 	{
-		FullIntensity = 88.f;
+		FullIntensity = 55.f; // oil lamp: weak, warm, a cue rather than a beam
 		Flashlight->SetInnerConeAngle(9.f);
 		Flashlight->SetOuterConeAngle(25.f);
 		Flashlight->SetSourceRadius(3.f);
@@ -101,6 +115,7 @@ void AUndertowCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	PlayerInputComponent->BindAxis("Turn", this, &AUndertowCharacter::Turn);
 	PlayerInputComponent->BindAxis("LookUp", this, &AUndertowCharacter::LookUp);
 	PlayerInputComponent->BindAction("Flashlight", IE_Pressed, this, &AUndertowCharacter::ToggleFlashlight);
+	PlayerInputComponent->BindAction("Blink", IE_Pressed, this, &AUndertowCharacter::Blink);
 	PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &AUndertowCharacter::OnInteractPressed);
 	PlayerInputComponent->BindAction("Pause", IE_Pressed, this, &AUndertowCharacter::OnPausePressed).bExecuteWhenPaused = true;
 	PlayerInputComponent->BindAction("ReadObjective", IE_Pressed, this, &AUndertowCharacter::OnReadObjectivePressed);
@@ -112,14 +127,14 @@ void AUndertowCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 
 void AUndertowCharacter::SetCarePace(float Pace)
 {
-	GetCharacterMovement()->MaxWalkSpeed = Pace * (IsCareHurrying() ? 320.f : 175.f);
+	GetCharacterMovement()->MaxWalkSpeed = Pace * (1.f - 0.45f * CareLimp) * (IsCareHurrying() ? 320.f : 175.f);
 }
 
 bool AUndertowCharacter::CareMovementLocked() const
 {
 	if (!bCareHome) return false;
 	const AUndertowCareHome* Care = AUndertowCareHome::Get(this);
-	return Care && (Care->AtOpening() || Care->HasNote() || Care->IsEnding());
+	return Care && (Care->AtOpening() || Care->HasNote() || Care->IsEnding() || Care->InCableMenu());
 }
 
 void AUndertowCharacter::MoveForward(float Value)
@@ -132,14 +147,16 @@ void AUndertowCharacter::MoveRight(float Value)
 	if (Value != 0.f && !CareMovementLocked()) AddMovementInput(GetActorRightVector(), Value);
 }
 
-void AUndertowCharacter::Turn(float Value)   { AddControllerYawInput(Value * LookSensitivity); }
-void AUndertowCharacter::LookUp(float Value) { AddControllerPitchInput(Value * LookSensitivity); }
+void AUndertowCharacter::Turn(float Value)   { if (const AUndertowCareHome* C = AUndertowCareHome::Get(this)) if (C->InCableMenu()) return; AddControllerYawInput(Value * LookSensitivity); } // camera locked while wiring
+void AUndertowCharacter::LookUp(float Value) { if (const AUndertowCareHome* C = AUndertowCareHome::Get(this)) if (C->InCableMenu()) return; AddControllerPitchInput(Value * LookSensitivity); }
 
 void AUndertowCharacter::ToggleFlashlight()
 {
 	if (bCareHome)
 	{
-		if (!CareMovementLocked()) SetFlashlightState(IsFlashlightLit() ? EFlashlightState::Off : EFlashlightState::On);
+		const AUndertowCareHome* CareLight = AUndertowCareHome::Get(this);
+		if (!CareMovementLocked() && (!CareLight || CareLight->GetLightMode() > 0))
+			SetFlashlightState(IsFlashlightLit() ? EFlashlightState::Off : EFlashlightState::On);
 		return;
 	}
 	if (FlashlightState == EFlashlightState::Dead)
@@ -189,8 +206,8 @@ void AUndertowCharacter::Tick(float DeltaSeconds)
 		float A = 0.f;
 		if (T < 0.18f) A = FMath::SmoothStep(0.f, 1.f, T / 0.18f);
 		else if (T < 0.53f) A = 1.f - FMath::SmoothStep(0.f, 1.f, (T - 0.18f) / 0.35f);
-		ViewHand->SetRelativeLocation(FVector(22.f * A, -6.f * A, 14.f * A));
-		ViewHand->SetRelativeRotation(FRotator(18.f * A, 0.f, 0.f));
+		ViewHand->SetRelativeLocation(FVector(bCareHome ? 0.f : 22.f * A, bCareHome ? 0.f : -6.f * A, bCareHome ? 0.f : 14.f * A));
+		ViewHand->SetRelativeRotation(FRotator(bCareHome ? 0.f : 18.f * A, 0.f, 0.f));
 	}
 	{
 		// Head-bob: step rhythm while walking, slow breathing drift when idle, small roll into strafes.
@@ -203,16 +220,24 @@ void AUndertowCharacter::Tick(float DeltaSeconds)
 		const float Side = FMath::Sin(HeadBobPhase * 0.5f) * 1.3f * HeadBobBlend;
 		const FVector LocalVel = GetActorRotation().UnrotateVector(GetVelocity());
 		const float Roll = FMath::Clamp(LocalVel.Y / 300.f, -1.f, 1.f) * 1.2f + Side * 0.25f;
-		Camera->SetRelativeLocation(FVector(0.f, Side, 64.f + Up + CareCameraOffset));
-		Camera->SetRelativeRotation(FRotator(0.f, 0.f, Roll));
+		const float Hitch = CareLimp * HeadBobBlend * FMath::Max(0.f, FMath::Sin(HeadBobPhase * 0.5f));
+		Camera->SetRelativeLocation(FVector(0.f, Side, 64.f + Up + CareCameraOffset - Hitch * 6.f));
+		Camera->SetRelativeRotation(FRotator(0.f, 0.f, Roll + Hitch * 2.5f));
 	}
 	if (ViewHand)
 	{
 		ViewHand->SetRaised(IsFlashlightLit());
+		if (const AUndertowCareHome* CareHand = bCareHome ? AUndertowCareHome::Get(this) : nullptr)
+		{
+			ViewHand->SetLightMode(CareHand->GetLightMode());
+			ViewHand->SetTask(CareHand->GetTaskKind(), CareHand->GetTaskAlpha());
+		}
 		if (IsFlashlightLit())
 		{
 			// Beam leaves the lens, aimed where the player looks.
 			FVector Source = ViewHand->GetLensTransform().GetLocation();
+			// Keep the point light off the skin: a light a few cm from the arm blows it out white.
+			if (bCareHome) Source += Camera->GetForwardVector() * 25.f;
 			if (bCareHome)
 			{
 				const FVector Eye = Camera->GetComponentLocation();
@@ -223,11 +248,52 @@ void AUndertowCharacter::Tick(float DeltaSeconds)
 					Source = Eye;
 				}
 			}
-			Flashlight->SetWorldLocation(Source);
-			Flashlight->SetWorldRotation(Camera->GetComponentRotation());
+			if (bCareHome)
+			{
+				// Flame: slow wander plus small fast jitter, never fully out.
+				LanternFlicker += DeltaSeconds;
+				const float F = 0.86f + 0.08f * FMath::Sin(LanternFlicker * 2.3f) + 0.05f * FMath::Sin(LanternFlicker * 7.9f + 1.3f)
+					+ 0.03f * FMath::Sin(LanternFlicker * 17.f);
+				const float Base = FlashlightState == EFlashlightState::Dim ? FullIntensity * DimIntensityScale : FullIntensity;
+				const AUndertowCareHome* CareMode = AUndertowCareHome::Get(this);
+				const int32 Mode = CareMode ? CareMode->GetLightMode() : 2;
+				if (Mode == 1 && ViewHand->IsFlameOut())
+				{
+					Lantern->SetIntensity(0.f);
+				}
+				else if (Mode == 1)
+				{
+					Lantern->SetAttenuationRadius(520.f);
+					Lantern->SetIntensity(16.f * (0.6f + 0.4f * F * F) + 3.f * FMath::Sin(LanternFlicker * 23.f));
+				}
+				else
+				{
+					Lantern->SetAttenuationRadius(1000.f);
+					Lantern->SetIntensity(Base * F);
+				}
+				Lantern->SetWorldLocation(Source);
+			}
+			else
+			{
+				Flashlight->SetWorldLocation(Source);
+				Flashlight->SetWorldRotation(Camera->GetComponentRotation());
+			}
 		}
 	}
 
+#if !UE_BUILD_SHIPPING
+	{
+		int32 Shot = 0;
+		if (bCareHome && FParse::Value(FCommandLine::Get(), TEXT("UndertowHandShot="), Shot))
+		{
+			static float ShotAge = 0.f; ShotAge += DeltaSeconds;
+			if (ShotAge > 2.f && !IsFlashlightLit()) SetFlashlightState(EFlashlightState::On);
+			static bool bShot = false;
+			if (!bShot && ShotAge > 6.f) { bShot = true; FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/Hand_%d.png"), Shot), false, false); }
+			if (ShotAge > 8.f) FGenericPlatformMisc::RequestExit(false);
+		}
+	}
+#endif
 	UpdateFocus(); // clears focus on look-away, range, blockers or destroyed targets
 
 	if (bCareHome)
@@ -303,18 +369,20 @@ void AUndertowCharacter::SetFlashlightState(EFlashlightState NewState)
 	const bool bChanged = FlashlightState != NewState;
 	FlashlightState = NewState;
 
+	ULocalLightComponent* Light = bCareHome ? static_cast<ULocalLightComponent*>(Lantern) : static_cast<ULocalLightComponent*>(Flashlight);
+	(bCareHome ? static_cast<ULocalLightComponent*>(Flashlight) : static_cast<ULocalLightComponent*>(Lantern))->SetVisibility(false);
 	switch (NewState)
 	{
 	case EFlashlightState::On:
-		Flashlight->SetIntensity(FullIntensity);
-		Flashlight->SetVisibility(true);
+		Light->SetIntensity(FullIntensity);
+		Light->SetVisibility(true);
 		break;
 	case EFlashlightState::Dim:
-		Flashlight->SetIntensity(FullIntensity * DimIntensityScale);
-		Flashlight->SetVisibility(true);
+		Light->SetIntensity(FullIntensity * DimIntensityScale);
+		Light->SetVisibility(true);
 		break;
 	default:
-		Flashlight->SetVisibility(false);
+		Light->SetVisibility(false);
 		break;
 	}
 
@@ -845,4 +913,9 @@ void AUndertowCharacter::OnReadObjectivePressed()
 			HUD->ReadObjective();
 		}
 	}
+}
+
+void AUndertowCharacter::Blink()
+{
+	if (AUndertowCareHome* Care = AUndertowCareHome::Get(this)) Care->PlayerBlink();
 }

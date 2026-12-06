@@ -59,4 +59,7 @@ private:
 	bool bGameViewportFocused = false;
 	bool bGameViewportCaptured = false;
 	FName Hover;
+	int32 CableSel = -1;
+	bool bCableInput = false;
+	virtual void NotifyHitBoxRelease(FName BoxName) override;
 };

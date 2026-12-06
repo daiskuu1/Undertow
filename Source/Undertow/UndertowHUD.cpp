@@ -369,6 +369,8 @@ void AUndertowHUD::DrawCareHome(const AUndertowCareHome& Care)
 
 	const float Blackout = Care.GetBlackout();
 	if (Blackout > 0.f) DrawRect(FLinearColor(0, 0, 0, Blackout), 0.f, 0.f, Width, Height);
+	const float White = Care.GetWhiteout();
+	if (White > 0.f) DrawRect(FLinearColor(1.f, 0.99f, 0.96f, White), 0.f, 0.f, Width, Height);
 	if (Care.InCredits())
 	{
 		if (!bCareCreditsInput)
@@ -401,6 +403,36 @@ void AUndertowHUD::DrawCareHome(const AUndertowCareHome& Care)
 		return;
 	}
 
+	if (Care.InCableMenu())
+	{
+		if (!bCableInput) { bCableInput = true; SetMenuInput(true); }
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.78f), 0.f, 0.f, Width, Height);
+		Text(NSLOCTEXT("CareHome", "Cables", "Połącz przewody tego samego koloru"), Mid, Height * 0.17f, 28.f, Ink, true, Regular);
+		const FLinearColor Col[4] = { FLinearColor(0.8f, 0.15f, 0.1f), FLinearColor(0.15f, 0.4f, 0.85f),
+			FLinearColor(0.9f, 0.75f, 0.15f), FLinearColor(0.2f, 0.7f, 0.3f) };
+		const float LX = Mid - 260.f * Scale, RX = Mid + 260.f * Scale;
+		const auto Y = [&](int32 i) { return Height * 0.32f + i * 85.f * Scale; };
+		float MX = 0.f, MY = 0.f;
+		if (APlayerController* PC = GetOwningPlayerController()) PC->GetMousePosition(MX, MY);
+		for (int32 i = 0; i < 4; ++i)
+		{
+			DrawRect(Col[i], LX - 110.f * Scale, Y(i) - 6.f * Scale, 110.f * Scale, 12.f * Scale);
+			DrawRect(CableSel == i ? FLinearColor::White : FLinearColor(0.75f, 0.6f, 0.4f), LX - 4.f * Scale, Y(i) - 9.f * Scale, 14.f * Scale, 18.f * Scale);
+			AddHitBox(FVector2D(LX - 30.f * Scale, Y(i) - 24.f * Scale), FVector2D(60.f * Scale, 48.f * Scale), FName(*FString::Printf(TEXT("CabL%d"), i)), true);
+			int32 CabOwner = 0;
+			for (int32 k = 0; k < 4; ++k) if (Care.CablePerm(k) == i) CabOwner = k;
+			DrawRect(Col[CabOwner], RX, Y(i) - 6.f * Scale, 110.f * Scale, 12.f * Scale);
+			DrawRect(FLinearColor(0.75f, 0.6f, 0.4f), RX - 10.f * Scale, Y(i) - 9.f * Scale, 14.f * Scale, 18.f * Scale);
+			AddHitBox(FVector2D(RX - 30.f * Scale, Y(i) - 24.f * Scale), FVector2D(60.f * Scale, 48.f * Scale), FName(*FString::Printf(TEXT("CabR%d"), i)), true);
+		}
+		for (int32 i = 0; i < 4; ++i)
+			if (Care.CableDone(i)) DrawLine(LX + 10.f * Scale, Y(i), RX - 10.f * Scale, Y(Care.CablePerm(i)), Col[i], 7.f * Scale);
+		if (CableSel >= 0) DrawLine(LX + 10.f * Scale, Y(CableSel), MX, MY, Col[CableSel], 6.f * Scale);
+		Text(NSLOCTEXT("CareHome", "CablesHint", "Chwyć koniec przewodu po lewej i przeciągnij go do gniazda po prawej"),
+			Mid, Height * 0.8f, 19.f, Muted, true, Regular);
+		return;
+	}
+	else if (bCableInput) { bCableInput = false; CableSel = -1; SetMenuInput(false); }
 	if (Care.AtOpening()) return;
 	if (Care.HasNote())
 	{
@@ -448,6 +480,75 @@ void AUndertowHUD::DrawCareHome(const AUndertowCareHome& Care)
 		return;
 	}
 
+	{
+		const FText Obj = Care.GetObjective();
+		const float Age = Care.GetObjectiveAge();
+		const float A = FMath::Clamp(Age / 0.8f, 0.f, 1.f);
+		const float Glow = 1.f - FMath::Clamp(Age / 4.f, 0.f, 1.f);
+		const float BX = 32.f * Scale, BY = 30.f * Scale;
+		const float OW = FMath::Max(430.f * Scale, FSlateApplicationBase::Get().GetRenderer()->GetFontMeasureService()->Measure(
+			Obj.ToString(), FSlateFontInfo(Regular, FMath::Max(12, FMath::RoundToInt(21.f * Scale)))).X + 44.f * Scale);
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.48f * A), BX, BY, OW, 62.f * Scale);
+		DrawRect(FLinearColor(0.62f, 0.12f, 0.09f, (0.55f + 0.45f * Glow) * A), BX, BY, 3.f * Scale, 62.f * Scale);
+		Text(NSLOCTEXT("CareHome", "ObjHead", "CEL"), BX + 16.f * Scale, BY + 7.f * Scale, 15.f, FLinearColor(0.72f, 0.30f, 0.24f, A), false, Regular);
+		Text(Obj, BX + 16.f * Scale, BY + 27.f * Scale, 21.f, FLinearColor(0.93f, 0.89f, 0.82f, A), false, Regular);
+	}
+	if (Care.ShowBlinkHint())
+		Text(NSLOCTEXT("CareHome", "BlinkHint", "B   Mrugnij"), Mid, Height * 0.9f, 18.f, FLinearColor(0.8f, 0.78f, 0.72f, Care.GetDryEye()), true, Regular);
+	{
+		const float X = 32.f * Scale, Y = Height - 52.f * Scale, W = 200.f * Scale, Hh = 9.f * Scale;
+		const float V = FMath::Clamp(Care.GetSanity(), 0.f, 1.f);
+		Text(NSLOCTEXT("CareHome", "Sanity", "Poczytalność"), X, Y - 30.f * Scale, 15.f, FLinearColor(0.78f, 0.72f, 0.62f, 0.75f), false, Regular);
+		DrawRect(FLinearColor(0.05f, 0.04f, 0.03f, 0.75f), X - 3.f * Scale, Y - 3.f * Scale, W + 6.f * Scale, Hh + 6.f * Scale);
+		DrawRect(FLinearColor(0.32f, 0.26f, 0.18f, 0.6f), X - 2.f * Scale, Y - 2.f * Scale, W + 4.f * Scale, 1.f);
+		DrawRect(FLinearColor(0.32f, 0.26f, 0.18f, 0.6f), X - 2.f * Scale, Y + Hh + 1.f * Scale, W + 4.f * Scale, 1.f);
+		DrawRect(FLinearColor(0.42f, 0.2f, 0.14f, 0.85f), X, Y, W * V, Hh);
+		for (int32 i = 0; i < 14; ++i)  // satin streaks
+			DrawRect(FLinearColor(1.f, 0.9f, 0.75f, 0.05f + 0.04f * (i % 2)), X + i * W / 14.f, Y, 1.f, Hh * V > 0 ? Hh : 0.f);
+		DrawRect(FLinearColor(1.f, 0.95f, 0.85f, 0.10f), X, Y, W * V, Hh * 0.35f);
+	}
+	if (Care.GetObjectiveAge() > 30.f)
+	{
+		FVector Goal; const APawn* Me = GetOwningPawn();
+		if (Me && Care.GetTargetLocation(Goal))
+		{
+			const FVector From = Me->GetActorLocation() - FVector(0.f, 0.f, 86.f);
+			const FVector Dir = (FVector(Goal.X, Goal.Y, From.Z) - From).GetSafeNormal();
+			const float T = GetWorld()->GetTimeSeconds();
+			for (int32 i = 1; i <= 6; ++i)
+			{
+				const FVector P = Project(From + Dir * (60.f + i * 45.f));
+				const float A = 0.06f * (1.f - i / 7.f) * (0.6f + 0.4f * FMath::Sin(T * 1.5f - i * 0.6f));
+				if (P.Z > 0.f) DrawRect(FLinearColor(1.f, 0.78f, 0.5f, A), P.X - 10.f * Scale, P.Y - 2.f * Scale, 20.f * Scale, 4.f * Scale);
+			}
+		}
+	}
+	{
+		// Insanity brain: appears when overstressed, fills with colour from the bottom as insanity grows.
+		const float Ins = FMath::Clamp(Care.GetInsanity(), 0.f, 1.f);
+		const float Show = FMath::Max(FMath::SmoothStep(0.7f, 0.85f, 1.f - Care.GetSanity()), FMath::SmoothStep(0.f, 0.05f, Ins));
+		UTexture2D* BOut = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/Insanity/T_Brain_Outline.T_Brain_Outline"));
+		UTexture2D* BFill = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/Insanity/T_Brain_Fill.T_Brain_Fill"));
+		if (Show > 0.01f && BOut && BFill)
+		{
+			const float T = GetWorld()->GetTimeSeconds();
+			const float Beat = FMath::Pow(FMath::Max(0.f, FMath::Sin(T * (4.f + 6.f * Ins))), 6.f);
+			const float Sz = (64.f + 10.f * Beat * Ins) * Scale;
+			const float BX = Width * 0.5f - Sz * 0.5f + FMath::Sin(T * 37.f) * 2.f * Ins * Scale, BY = Height * 0.5f + 40.f * Scale;
+			DrawTexture(BOut, BX, BY, Sz, Sz, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, 0.55f * Show));
+			if (Ins > 0.001f)
+				DrawTexture(BFill, BX, BY + Sz * (1.f - Ins), Sz, Sz * Ins, 0.f, 1.f - Ins, 1.f, Ins, FLinearColor(1.f, 1.f, 1.f, (0.75f + 0.25f * Beat) * Show));
+				// Cracks: one jagged fissure per insanity quarter crossed (0.25 / 0.5 / 0.75).
+				static const FVector2D Cracks[3][4] = {
+					{ {0.50f, 0.18f}, {0.46f, 0.34f}, {0.53f, 0.48f}, {0.48f, 0.62f} },
+					{ {0.24f, 0.36f}, {0.34f, 0.44f}, {0.30f, 0.55f}, {0.40f, 0.63f} },
+					{ {0.78f, 0.32f}, {0.68f, 0.42f}, {0.73f, 0.52f}, {0.62f, 0.60f} } };
+				const int32 Tiers = FMath::Clamp(FMath::FloorToInt(Ins * 4.f), 0, 3);
+				for (int32 c = 0; c < Tiers; ++c)
+					for (int32 s = 0; s < 3; ++s)
+						DrawLine(BX + Cracks[c][s].X * Sz, BY + Cracks[c][s].Y * Sz, BX + Cracks[c][s + 1].X * Sz, BY + Cracks[c][s + 1].Y * Sz, FLinearColor(0.05f, 0.f, 0.f, 0.9f * Show), 1.6f * Scale);
+		}
+	}
 	const float Glyph = Care.GetGlyphStrength();
 	if (CareGlyphs && Glyph > 0.f)
 	{
@@ -471,13 +572,31 @@ void AUndertowHUD::DrawCareHome(const AUndertowCareHome& Care)
 	}
 	if (!Prompt.IsEmpty())
 	{
-		const FText Label = FText::Format(NSLOCTEXT("CareHome", "UsePrompt", "E   {0}"), Prompt);
-		Text(Label, Mid, CenterY + 24.f * Scale, 23.f, Ink, true, Regular);
+		const float PW = 190.f * Scale, PH = 38.f * Scale, PY = CenterY + 26.f * Scale;
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), Mid - PW * 0.5f, PY, PW, PH);
+		DrawRect(FLinearColor(0.9f, 0.86f, 0.78f, 0.7f), Mid - PW * 0.5f, PY + PH - FMath::Max(1.f, Scale), PW, FMath::Max(1.f, Scale));
+		Text(NSLOCTEXT("CareHome", "InteractE", "Interact: E"), Mid, PY + 7.f * Scale, 21.f, Ink, true, Regular);
+		Text(Prompt, Mid, PY + PH + 6.f * Scale, 18.f, Muted, true, Regular);
+	}
+}
+
+void AUndertowHUD::NotifyHitBoxRelease(FName Box)
+{
+	const FString B = Box.ToString();
+	if (B.StartsWith(TEXT("CabR")) && CableSel >= 0)
+	{
+		if (AUndertowCareHome* Care = AUndertowCareHome::Get(this)) Care->ConnectCable(CableSel, FCString::Atoi(*B.RightChop(4)));
+		CableSel = -1;
 	}
 }
 
 void AUndertowHUD::NotifyHitBoxClick(FName Box)
 {
+	{
+		const FString B = Box.ToString();
+		if (B.StartsWith(TEXT("CabL"))) { CableSel = FCString::Atoi(*B.RightChop(4)); return; }
+		if (B.StartsWith(TEXT("CabR"))) { NotifyHitBoxRelease(Box); return; }
+	}
 	if (Box == "Resume") TogglePause();
 	else if (Box == "Restart")
 	{
